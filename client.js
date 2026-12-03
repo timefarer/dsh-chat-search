@@ -3238,7 +3238,7 @@ window.__ModuleLoader__.load({
           setError(t('history.broken'))
           return undefined
         }
-        if (Date.now() - loadStartedAt.current > 12_000) {
+        if (Date.now() - loadStartedAt.current > 4_000) {
           setAutoLoad(false)
           breakHistory()
           setError(t('history.broken'))
@@ -3253,6 +3253,7 @@ window.__ModuleLoader__.load({
             return
           }
           pagesRequested.current += 1
+          console.info('[conversation-search] load-all: request page', pagesRequested.current)
           if (!requestOlder()) {
             setAutoLoad(false)
             breakHistory()
