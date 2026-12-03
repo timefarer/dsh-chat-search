@@ -3071,6 +3071,28 @@ window.__ModuleLoader__.load({
       const lastLoadCount = useRef(0)
       /* A page that never produced rows means this Session cannot serve older history; stop asking. */
       const [historyBroken, setHistoryBroken] = useState(false)
+      /* Host fan-out for a refused page can be dozens of 404s, so remember the verdict for this
+         Session and never offer "load all" there again. */
+      const breakHistory = useCallback(() => {
+        setHistoryBroken(true)
+        try {
+          const key = 'dsh-chat-search.historyUnavailable'
+          const raw = window.localStorage.getItem(key)
+          const ids = new Set(Array.isArray(JSON.parse(raw)) ? JSON.parse(raw) : [])
+          ids.add(sessionId)
+          window.localStorage.setItem(key, JSON.stringify([...ids]))
+        } catch (error) {
+          /* Storage is a convenience; the in-memory flag still stops this visit. */
+        }
+      }, [sessionId])
+      useEffect(() => {
+        try {
+          const raw = window.localStorage.getItem('dsh-chat-search.historyUnavailable')
+          if (Array.isArray(JSON.parse(raw)) && JSON.parse(raw).includes(sessionId)) breakHistory()
+        } catch (error) {
+          /* Unreadable storage just means the flag starts fresh. */
+        }
+      }, [sessionId])
       /* Wall-clock budget: a Host that never answers must not keep the panel paging forever. */
       const loadStartedAt = useRef(0)
       const pageProbe = useRef({ pending: false, rows: 0 })
@@ -3209,13 +3231,13 @@ window.__ModuleLoader__.load({
            retrying would hammer it and leave the whole app stuttering, so stop once. */
         if (pagesRequested.current > 0 && order.length === lastLoadCount.current) {
           setAutoLoad(false)
-          setHistoryBroken(true)
+          breakHistory()
           setError(t('history.broken'))
           return undefined
         }
         if (Date.now() - loadStartedAt.current > 12_000) {
           setAutoLoad(false)
-          setHistoryBroken(true)
+          breakHistory()
           setError(t('history.broken'))
           return undefined
         }
@@ -3223,14 +3245,14 @@ window.__ModuleLoader__.load({
         const timer = setTimeout(() => {
           if (pagesRequested.current >= MAX_PAGE_REQUESTS) {
             setAutoLoad(false)
-            setHistoryBroken(true)
+            breakHistory()
             setError(t('history.broken'))
             return
           }
           pagesRequested.current += 1
           if (!requestOlder()) {
             setAutoLoad(false)
-            setHistoryBroken(true)
+            breakHistory()
             setError(t('history.broken'))
           }
         }, LOAD_PAGE_DELAY_MS)
@@ -3313,7 +3335,7 @@ window.__ModuleLoader__.load({
           pageProbe.current.pending = false
           pendingPick.current = null
           setLoadingTarget('')
-          setHistoryBroken(true)
+          breakHistory()
           setError(t('history.broken'))
           return undefined
         }
@@ -3321,7 +3343,7 @@ window.__ModuleLoader__.load({
           if (pagesRequested.current >= MAX_PAGE_REQUESTS) {
             pendingPick.current = null
             setLoadingTarget('')
-            setHistoryBroken(true)
+            breakHistory()
             setError(t('history.broken'))
             return
           }
@@ -3331,7 +3353,7 @@ window.__ModuleLoader__.load({
           if (!requestOlder()) {
             pendingPick.current = null
             setLoadingTarget('')
-            setHistoryBroken(true)
+            breakHistory()
             setError(t('history.broken'))
           }
         }, LOAD_PAGE_DELAY_MS)
@@ -3568,7 +3590,7 @@ window.__ModuleLoader__.load({
                           pendingPick.current = null
                           setAutoLoad(false)
                           setLoadingTarget('')
-                          setHistoryBroken(true)
+                          breakHistory()
                           setError(t('history.aborted'))
                         },
                       },
