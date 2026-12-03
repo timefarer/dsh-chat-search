@@ -208,6 +208,7 @@ window.__ModuleLoader__.load({
       'collapse': '收起',
       'panel.enter': '回车跳到第一条',
       'opening.title': '正在打开会话…',
+      'opening.locate': '正在定位到第 {turn} 段…',
       'opening.tip': '历史较长时需要一点时间',
       'jump.title': '正在跳到第 {turn} 轮…',
       'jump.hint': '正在定位并高亮命中内容',
@@ -319,6 +320,7 @@ window.__ModuleLoader__.load({
       'collapse': 'Collapse',
       'panel.enter': 'Enter jumps to the first result',
       'opening.title': 'Opening session…',
+      'opening.locate': 'Locating paragraph {turn}…',
       'opening.tip': 'Longer histories take a moment',
       'jump.title': 'Jumping to turn {turn}…',
       'jump.hint': 'Locating and highlighting the match',
@@ -709,7 +711,7 @@ window.__ModuleLoader__.load({
     const jumpListeners = new Set()
 
     /** The frame-wide "opening a Session" transition, shared by the page and the jump pill. */
-    const openingState = { active: false, sessionId: '', title: '', kind: '', turn: null, token: 0, timer: null }
+    const openingState = { active: false, sessionId: '', title: '', kind: '', turn: null, phase: 'open', token: 0, timer: null }
     const openingListeners = new Set()
 
     function openingSnapshot() {
@@ -719,7 +721,15 @@ window.__ModuleLoader__.load({
         title: openingState.title,
         kind: openingState.kind,
         turn: openingState.turn,
+        phase: openingState.phase,
       }
+    }
+
+    /** Move the transition from "opening the session" to "locating the paragraph". */
+    function setOpeningPhase(phase) {
+      if (!openingState.active || openingState.phase === phase) return
+      openingState.phase = phase
+      publishOpening()
     }
 
     function publishOpening() {
@@ -748,6 +758,7 @@ window.__ModuleLoader__.load({
       openingState.title = typeof title === 'string' ? title : ''
       openingState.kind = target !== null && target !== undefined && typeof target.kind === 'string' ? target.kind : ''
       openingState.turn = target !== null && target !== undefined && typeof target.turn === 'number' ? target.turn : null
+      openingState.phase = 'open'
       openingState.token += 1
       openingState.timer = setTimeout(() => {
         openingState.timer = null
@@ -4455,7 +4466,10 @@ window.__ModuleLoader__.load({
       useEffect(() => onOpeningChange((next) => setState(next)), [])
 
       if (!state.active) return null
-      const heading = state.turn === null ? t('opening.title') : t('jump.title', { turn: state.turn })
+      const heading =
+        state.phase === 'locate' && state.turn !== null
+          ? t('opening.locate', { turn: state.turn })
+          : t('opening.title')
       return h(
         'div',
         { className: 'dsh-cg-jump', role: 'status', 'aria-live': 'polite' },
@@ -4549,6 +4563,7 @@ window.__ModuleLoader__.load({
           const pending = pendingJumps.get(sessionId)
           if (pending === undefined) return
           pending.tries += 1
+          if (pending.tries === 1) setOpeningPhase('locate')
           if (pending.tries > 60 || Date.now() - pending.at > 20_000) {
             finish()
             return
