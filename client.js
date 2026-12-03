@@ -108,7 +108,9 @@ window.__ModuleLoader__.load({
     const MAX_PAGE_REQUESTS = 60
     /* "Load all" is capped much tighter than a jump: one refused page can fan out into dozens of
        Host requests, so the first click must not be able to run away. */
-    const MAX_AUTOLOAD_PAGES = 8
+    /* One page per click: a refused Host page fans out into several 404s, and chaining pages is
+       what turned a single click into a storm. */
+    const MAX_AUTOLOAD_PAGES = 1
     /** The left rail's global-search panel id: also the `main` key it renders under. */
     const PANEL_ID = 'global-search'
     /** The Host route the global page posts to. */
@@ -147,7 +149,7 @@ window.__ModuleLoader__.load({
       'shortcut.conflict': '「全局搜索」的默认快捷键 {keys} 已被其它命令占用（{ids}）；可在 设置 → 通用设置 → 快捷键 里为它重新绑定',
       'shortcut.fallback': '「全局搜索」的默认快捷键被占用，已临时改用 {keys}；可在 设置 → 通用设置 → 快捷键 里改键',
       'history.target': '正在加载到该段落 · 第 {pages} 页',
-      'history.load': '加载全部',
+      'history.load': '加载更早一页',
       'history.loading': '加载中…',
       'history.failed': '无法自动加载更早的历史',
       'history.broken': '该会话的更早历史在宿主侧不可用，只能搜索已加载部分',
@@ -261,7 +263,7 @@ window.__ModuleLoader__.load({
       'shortcut.conflict': 'The default shortcut for "Global search", {keys}, is already used by {ids}; rebind it in Settings → General → Shortcuts',
       'shortcut.fallback': 'The default shortcut for "Global search" was taken; using {keys} for now. Rebind it in Settings → General → Shortcuts.',
       'history.target': 'Loading up to that paragraph · page {pages}',
-      'history.load': 'Load all',
+      'history.load': 'Load one older page',
       'history.loading': 'Loading…',
       'history.failed': 'Could not load older history',
       'history.broken': 'Older history is unavailable from the Host; only loaded messages are searchable',
@@ -2772,8 +2774,10 @@ window.__ModuleLoader__.load({
           }
         }
       }
-      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(open)
-      else setTimeout(open, 0)
+      /* Let one frame paint before the switch; rAF alone runs before paint, so the timeout is what
+         actually gives the mask a chance to show up. */
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(open, 0))
+      else setTimeout(open, 16)
     }
 
     /** Render one segmented text run list, marking the matched runs. */
