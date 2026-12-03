@@ -3044,6 +3044,8 @@ window.__ModuleLoader__.load({
       const inputRef = useRef(null)
       const bodyRef = useRef(null)
       const pagesRequested = useRef(0)
+      /* Row count after the previous page request, so a stalled page can stop the auto-load. */
+      const lastLoadCount = useRef(0)
       /* A pick whose row is not loaded yet: paged in on demand, never while typing. */
       const pendingPick = useRef(null)
       /* True while the query came from a global jump rather than from typing. */
@@ -3174,6 +3176,14 @@ window.__ModuleLoader__.load({
           return undefined
         }
         if (loadingOlder) return undefined
+        /* A page that finished without adding rows means the Host refused it (404/route gone);
+           retrying would hammer it and leave the whole app stuttering, so stop once. */
+        if (pagesRequested.current > 0 && order.length === lastLoadCount.current) {
+          setAutoLoad(false)
+          setError(t('history.failed'))
+          return undefined
+        }
+        lastLoadCount.current = order.length
         const timer = setTimeout(() => {
           if (pagesRequested.current >= MAX_PAGE_REQUESTS) {
             setAutoLoad(false)
@@ -4020,9 +4030,18 @@ window.__ModuleLoader__.load({
         const questions = Array.isArray(session.questions) ? session.questions : []
         const canExpand = questions.length > 0
         let hits = session.matched ? 1 : 0
+        let questionHits = 0
+        let paragraphHits = 0
         for (const question of questions) {
-          if (question.matched) hits += 1
-          for (const paragraph of question.paragraphs || []) hits += typeof paragraph.hits === 'number' && paragraph.hits > 0 ? paragraph.hits : 1
+          if (question.matched) {
+            hits += 1
+            questionHits += 1
+          }
+          for (const paragraph of question.paragraphs || []) {
+            const count = typeof paragraph.hits === 'number' && paragraph.hits > 0 ? paragraph.hits : 1
+            hits += count
+            paragraphHits += count
+          }
         }
         return h(
           'section',
@@ -4052,7 +4071,13 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'dsh-cg-caret-space' }),
                   h('span', { className: 'dsh-cg-session-title', title }, markSegments(segmentsOf(title, resultWords))),
                 ),
-            hits > 0 ? h('span', { className: 'dsh-cg-hits' }, t('global.resultCount', { count: hits })) : null,
+            hits > 0
+            ? h(
+                'span',
+                { className: 'dsh-cg-hits', title: `${t('role.user')} ${questionHits} · ${t('role.assistant')} ${paragraphHits}` },
+                t('global.resultCount', { count: hits }),
+              )
+            : null,
             h('button', { type: 'button', className: 'dsh-cg-open', onClick: () => openSession(session) }, t('open')),
           ),
           h(
