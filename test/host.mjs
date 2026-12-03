@@ -323,6 +323,16 @@ check(
 const refreshed = await post({ action: 'search', query: '侧边栏', scope: 'all', refresh: true })
 check('refresh rebuilds and answers', refreshed.status === 200 && refreshed.body.ok === true)
 
+/* The panel asks for one Session only; the corpus must honour that filter. */
+const oneSession = await post({ action: 'search', query: '侧边栏', scope: 'all', sessionId: 's1' })
+check(
+  'sessionId keeps only that Session',
+  oneSession.body.value.sessions.length === 1 && oneSession.body.value.sessions[0].id === 's1',
+  JSON.stringify(oneSession.body.value.sessions.map((session) => session.id)),
+)
+const noSession = await post({ action: 'search', query: '侧边栏', scope: 'all', sessionId: 'nope' })
+check('unknown sessionId yields nothing', noSession.body.value.sessions.length === 0, String(noSession.body.value.sessions.length))
+
 /* A wider paragraph cap serves the "show all" click without a second endpoint. */
 const capped = await post({ action: 'search', query: '侧边栏', scope: 'all', paragraphCap: 1 })
 const cappedRows = capped.body.value.sessions[0].questions[0].paragraphs

@@ -669,7 +669,8 @@ if (olderInput !== null) olderInput.props.onChange({ target: { value: '侧边栏
 olderTree = await settle('panel-older', bodyRegistration.Component, panelPropsOlder)
 const olderText = flatten(olderTree).join('|')
 check('typing does not page older history', olderRequests === 0, `requestOlder calls: ${olderRequests}`)
-check('banner explains the truncated window', olderText.includes('更早的历史尚未加载'), olderText.slice(0, 300))
+/* Older Turns now come from the Host corpus, so the history banner is intentionally gone. */
+check('no load-all banner is offered', !olderText.includes('更早的历史尚未加载'), olderText.slice(0, 300))
 
 // #endregion
 

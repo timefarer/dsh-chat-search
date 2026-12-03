@@ -156,6 +156,7 @@ window.__ModuleLoader__.load({
       'history.abort': '中止',
       'history.aborted': '已中止加载更早的历史',
       'jump.missing': '该内容尚未加载，请先加载全部历史',
+      'jump.unloaded': '这条结果位于更早的历史中，当前无法跳转（宿主历史不可用）',
       'clear': '清空',
       'panel.scope.label': '检索范围',
       'panel.scope.all': '全部',
@@ -270,6 +271,7 @@ window.__ModuleLoader__.load({
       'history.abort': 'Stop',
       'history.aborted': 'Stopped loading older history',
       'jump.missing': 'That message is not loaded yet; load all history first',
+      'jump.unloaded': 'This result lives in older history that the Host cannot load right now',
       'clear': 'Clear',
       'panel.scope.label': 'Search in',
       'panel.scope.all': 'All',
@@ -615,6 +617,52 @@ window.__ModuleLoader__.load({
     ].join('\n')
 
     const EMPTY_RESULTS = { groups: [], matches: 0, truncated: false }
+
+    /** Turn Host corpus rows (full history) into the panel's group/item shape. */
+    function hostPanelResults(value, words) {
+      const groups = []
+      let matches = 0
+      const sessions = value !== null && value !== undefined && Array.isArray(value.sessions) ? value.sessions : []
+      for (const session of sessions) {
+        for (const question of Array.isArray(session.questions) ? session.questions : []) {
+          const items = []
+          for (const paragraph of Array.isArray(question.paragraphs) ? question.paragraphs : []) {
+            const fileOnly = paragraph.kind === 'file'
+            const text = fileOnly ? '' : String(paragraph.text || '')
+            items.push({
+              key: 'host:' + session.id + ':' + paragraph.seq + ':' + (paragraph.index || 0),
+              external: true,
+              kind: fileOnly ? 'file' : 'text',
+              role: 'assistant',
+              index: paragraph.index || 0,
+              anchor: paragraph.anchor || '',
+              seq: paragraph.seq,
+              text,
+              segments: fileOnly ? [] : segmentsOf(text, words),
+              files: Array.isArray(paragraph.outputFiles) ? paragraph.outputFiles : [],
+              hits: typeof paragraph.hits === 'number' ? paragraph.hits : 1,
+            })
+            matches += 1
+          }
+          if (items.length === 0 && question.matched !== true) continue
+          groups.push({ turn: question.number, question: String(question.text || ''), items, external: true })
+        }
+      }
+      return { groups, matches, truncated: false }
+    }
+
+    /** Local DOM hits first; Host rows fill the Turns that are not loaded in the panel. */
+    function mergePanelResults(local, extra) {
+      if (extra.groups.length === 0) return local
+      const known = new Set(local.groups.map((group) => group.turn))
+      const added = extra.groups.filter((group) => !known.has(group.turn))
+      if (added.length === 0) return local
+      return {
+        groups: local.groups.concat(added).sort((a, b) => b.turn - a.turn),
+        matches: local.matches + added.reduce((sum, group) => sum + group.items.length, 0),
+        truncated: local.truncated,
+      }
+    }
 
     // #region Module state: per-session query and the "focus the box" handshake
 
@@ -2558,7 +2606,12 @@ window.__ModuleLoader__.load({
       return postGlobal({ action: 'status' }, signal)
     }
 
-    /** Ask the Host for the persisted query history. */
+    /** One Session's rows from the Host corpus (the panel's full-history half). */
+    function fetchSessionSearch(query, scope, filters, sessionId) {
+      const body = { action: 'search', query, scope, sessionId, paragraphCap: 50 }
+      if (filters !== undefined) body.filters = filters
+      return postGlobal(body, undefined)
+    }
     async function fetchRecent(signal) {
       const value = await postGlobal({ action: 'recent' }, signal)
       return Array.isArray(value.recent) ? value.recent.filter((entry) => typeof entry === 'string') : []
@@ -3067,6 +3120,9 @@ window.__ModuleLoader__.load({
       /* The row that was opened last (or that a global jump landed on): both lists mark it the same. */
       const [pickedAnchor, setPickedAnchor] = useState('')
       const [results, setResults] = useState(EMPTY_RESULTS)
+      /* Full-history rows from the Host corpus; fills the Turns the panel has not loaded. */
+      const [hostExtra, setHostExtra] = useState(EMPTY_RESULTS)
+      const view = useMemo(() => mergePanelResults(results, hostExtra), [results, hostExtra])
       const [error, setError] = useState('')
       const [autoLoad, setAutoLoad] = useState(false)
       /* The result row waiting for older history; '' when nothing is being loaded. */
@@ -3207,11 +3263,17 @@ window.__ModuleLoader__.load({
         }
         const timer = setTimeout(() => {
           try {
-            const results = searchConversation(order, nodeStore, trimmed, filters, scope)
-            setResults(results)
+            const local = searchConversation(order, nodeStore, trimmed, filters, scope)
+            setResults(local)
             setError('')
             /* Search itself marks the hits; clicking a result still narrows it to that paragraph. */
-            if (results.total > 0) highlightEverywhere(normalizeWords(trimmed))
+            if (local.matches > 0) highlightEverywhere(normalizeWords(trimmed))
+            /* Older Turns that were never paged in come from the Host corpus instead of the UI
+               history API, so an unavailable changes.summary no longer hides results. */
+            fetchSessionSearch(trimmed, scope, filters, sessionId).then(
+              (value) => setHostExtra(hostPanelResults(value, normalizeWords(trimmed))),
+              () => setHostExtra(EMPTY_RESULTS),
+            )
           } catch (failure) {
             console.error('[conversation-search] search failed', failure)
             setResults(EMPTY_RESULTS)
@@ -3219,7 +3281,7 @@ window.__ModuleLoader__.load({
           }
         }, SEARCH_DEBOUNCE_MS)
         return () => clearTimeout(timer)
-      }, [query, order, nodeStore, running, filters, scope])
+      }, [query, order, nodeStore, running, filters, scope, sessionId])
 
       /* Typing never pages history: the conversation scrollport must stay where the reader left it.
          Only a pick whose row is outside the loaded window loads older pages (see onPick + the
@@ -3287,6 +3349,12 @@ window.__ModuleLoader__.load({
 
       const onPick = useCallback(
         (item, words) => {
+          /* Rows that only exist in the Host corpus have no rendered node: no paging attempt,
+             because the Host's UI-history route is exactly what can be unavailable. */
+          if (item.external === true && rowsOf(item.key).length === 0) {
+            setError(t('jump.unloaded'))
+            return
+          }
           if (jumpToNode(item.key, words, item.anchor)) {
             pendingPick.current = null
             setLoadingTarget('')
@@ -3371,7 +3439,7 @@ window.__ModuleLoader__.load({
       const words = useMemo(() => normalizeWords(query), [query])
 
       const jumpFirst = useCallback(() => {
-        const group = results.groups[0]
+        const group = view.groups[0]
         if (group === undefined || group.items.length === 0) return
         onPick(group.items[0], words)
       }, [results, words, onPick])
@@ -3398,10 +3466,12 @@ window.__ModuleLoader__.load({
         if (moveRowFocus(event.currentTarget, event.key === 'ArrowDown' ? 1 : -1)) event.preventDefault()
       }, [])
 
-      const total = results.groups.length
+      const total = view.groups.length
       /* The banner warns that the current SEARCH may be incomplete; before typing there is no
          search to qualify, and offering "load all" then reads like an error on an empty panel. */
-      const showBanner = hasMore && query.trim() !== ''
+      /* Search no longer depends on paging the Host's UI history: older Turns come from the corpus,
+         so the "load all" banner (and its 404 storm) is gone. */
+      const showBanner = false
 
       let body
       if (query.trim() === '') {
@@ -3426,11 +3496,11 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'dsh-csearch-summary' },
-            h('span', null, t('summary', { turns: total, matches: results.matches })),
+            h('span', null, t('summary', { turns: total, matches: view.matches })),
             h('span', { className: 'dsh-csearch-enter' }, t('panel.enter')),
           ),
-          results.truncated ? h('div', { className: 'dsh-csearch-summary' }, t('truncated', { count: MAX_RESULTS })) : null,
-          results.groups.map((group) =>
+          view.truncated ? h('div', { className: 'dsh-csearch-summary' }, t('truncated', { count: MAX_RESULTS })) : null,
+          view.groups.map((group) =>
             h(
               'section',
               { className: 'dsh-csearch-group', key: 'turn:' + group.turn },
@@ -4593,7 +4663,6 @@ window.__ModuleLoader__.load({
           const pending = pendingJumps.get(sessionId)
           if (pending === undefined) return
           pending.tries += 1
-          if (pending.tries === 1) setOpeningPhase('locate')
           if (pending.tries > 60 || Date.now() - pending.at > 20_000) {
             finish()
             return
@@ -4605,6 +4674,9 @@ window.__ModuleLoader__.load({
             finish()
             return
           }
+          /* Only after the first attempt failed do we switch to the "locating" copy: a landing
+             that finishes immediately must close the mask instead of flashing a second phase. */
+          if (pending.tries === 1) setOpeningPhase('locate')
           if (pending.tries === 1 || pending.tries % 8 === 0) requestThroughSeq(pending.seq)
           /* Poll tightly right after opening: the first rows usually land within a frame or two. */
           timer = setTimeout(tick, pending.tries <= 3 ? 60 : 120)
