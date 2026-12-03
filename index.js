@@ -171,13 +171,16 @@ async function handleRequest(ctx, index, recent, filters, responseCache, req, re
       typeof payload.paragraphCap === 'number' && Number.isFinite(payload.paragraphCap)
         ? Math.min(50, Math.max(1, Math.floor(payload.paragraphCap)))
         : MAX_RESULT_PARAGRAPHS
+    /* The in-conversation panel searches one Session through the same corpus, so it never has to
+       page the Host's UI history (whose changes.summary route can be unavailable). */
+    const onlySession = typeof payload.sessionId === 'string' && payload.sessionId !== '' ? payload.sessionId : ''
     const corpus = await index.ensure(payload.refresh === true)
     /* An identical search inside the TTL reuses the folded result; the index version keys it. */
-    const cacheKey = `${index.buildId()}|${query}|${scope}|${active.since}|${active.until}|${active.turns}|${paragraphCap}`
+    const cacheKey = `${index.buildId()}|${query}|${scope}|${active.since}|${active.until}|${active.turns}|${paragraphCap}|${onlySession}`
     const cached = responseCache.get(cacheKey)
     const fresh = cached === undefined || Date.now() - cached.at >= RESPONSE_TTL_MS
     if (fresh) {
-      const computed = searchCorpus(corpus, query, scope, started, active, paragraphCap)
+      const computed = searchCorpus(corpus, query, scope, started, active, paragraphCap, onlySession)
       responseCache.set(cacheKey, { at: Date.now(), value: computed })
       if (responseCache.size > MAX_RESPONSE_CACHE) {
         const oldest = responseCache.keys().next().value
@@ -1167,7 +1170,7 @@ function emptyResult(query, scope, started) {
  * Every returned Session keeps only the questions and paragraphs that matched (plus the
  * containers needed to place them), each flagged with which layer actually hit the keywords.
  */
-function searchCorpus(corpus, query, scope, started, filters, paragraphCap) {
+function searchCorpus(corpus, query, scope, started, filters, paragraphCap, onlySession) {
   const cap = typeof paragraphCap === 'number' && Number.isFinite(paragraphCap) ? Math.min(50, Math.max(1, Math.floor(paragraphCap))) : MAX_RESULT_PARAGRAPHS
   const matchStarted = Date.now()
   const words = normalizeWords(query)
@@ -1182,6 +1185,7 @@ function searchCorpus(corpus, query, scope, started, filters, paragraphCap) {
 
   if (words.length > 0) {
     for (const entry of corpus.values()) {
+      if (onlySession !== '' && entry.id !== onlySession) continue
       const sessionMatched = spec.session && containsAll(entry.title, words)
       const questions = []
       /* Only the last N Turns of each Session are candidates; the date window narrows further.
