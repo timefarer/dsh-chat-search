@@ -815,7 +815,7 @@ const maskParagraph = findNode(maskPage, 'dsh-cg-para')
 if (maskParagraph !== null) maskParagraph.props.onClick()
 maskTree = await settle('mask', overlay.Component, { t })
 const maskText = flatten(maskTree).join('|')
-check('the jump indicator names the target turn', maskText.includes('正在跳到第 1 轮'), maskText)
+check('the opening indicator says it is opening the session', maskText.includes('正在打开会话'), maskText)
 check('the jump indicator names the session', maskText.includes('侧边栏宽度调整'), maskText)
 check('the jump indicator carries a live status role', maskTree !== null && maskTree.props.role === 'status')
 
