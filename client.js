@@ -3046,6 +3046,9 @@ window.__ModuleLoader__.load({
       const pagesRequested = useRef(0)
       /* Row count after the previous page request, so a stalled page can stop the auto-load. */
       const lastLoadCount = useRef(0)
+      /* A page that never produced rows means this Session cannot serve older history; stop asking. */
+      const [historyBroken, setHistoryBroken] = useState(false)
+      const pageProbe = useRef({ pending: false, rows: 0 })
       /* A pick whose row is not loaded yet: paged in on demand, never while typing. */
       const pendingPick = useRef(null)
       /* True while the query came from a global jump rather than from typing. */
@@ -3171,6 +3174,7 @@ window.__ModuleLoader__.load({
       /* Page in the rest of the log one slice at a time until nothing older is left (manual). */
       useEffect(() => {
         if (!autoLoad) return undefined
+        if (historyBroken) return undefined
         if (!hasMore) {
           setAutoLoad(false)
           return undefined
@@ -3180,6 +3184,7 @@ window.__ModuleLoader__.load({
            retrying would hammer it and leave the whole app stuttering, so stop once. */
         if (pagesRequested.current > 0 && order.length === lastLoadCount.current) {
           setAutoLoad(false)
+          setHistoryBroken(true)
           setError(t('history.failed'))
           return undefined
         }
@@ -3187,17 +3192,19 @@ window.__ModuleLoader__.load({
         const timer = setTimeout(() => {
           if (pagesRequested.current >= MAX_PAGE_REQUESTS) {
             setAutoLoad(false)
+            setHistoryBroken(true)
             setError(t('history.failed'))
             return
           }
           pagesRequested.current += 1
           if (!requestOlder()) {
             setAutoLoad(false)
+            setHistoryBroken(true)
             setError(t('history.failed'))
           }
         }, LOAD_PAGE_DELAY_MS)
         return () => clearTimeout(timer)
-      }, [autoLoad, hasMore, loadingOlder, requestOlder, t])
+      }, [autoLoad, hasMore, loadingOlder, requestOlder, t, historyBroken, order.length])
 
       const onChange = useCallback(
         (event) => {
@@ -3226,6 +3233,10 @@ window.__ModuleLoader__.load({
             setPickedAnchor(item.kind === 'file' ? '' : item.anchor)
             return
           }
+          if (historyBroken) {
+            setError(t('history.failed'))
+            return
+          }
           if (!hasMore) {
             setError(t('jump.missing'))
             return
@@ -3233,11 +3244,12 @@ window.__ModuleLoader__.load({
           /* The row is outside the loaded window: page older history in until it appears.
              This is the only path that loads history now — typing never scrolls the conversation. */
           pagesRequested.current = 0
+          pageProbe.current = { pending: false, rows: 0 }
           pendingPick.current = { item, words, tries: 0 }
           setLoadingTarget(item.key)
           setError('')
         },
-        [hasMore, t],
+        [hasMore, t, historyBroken],
       )
 
       /* Drive a pending pick: try the landing, and page one older slice per turn until the row
@@ -3252,6 +3264,12 @@ window.__ModuleLoader__.load({
           setPickedAnchor(pending.item.kind === 'file' ? '' : pending.item.anchor)
           return undefined
         }
+        if (historyBroken) {
+          pendingPick.current = null
+          setLoadingTarget('')
+          setError(t('history.failed'))
+          return undefined
+        }
         if (!hasMore) {
           pendingPick.current = null
           setLoadingTarget('')
@@ -3259,23 +3277,35 @@ window.__ModuleLoader__.load({
           return undefined
         }
         if (loadingOlder) return undefined
+        /* Same stall rule as the load-all path: no new rows means stop asking the Host. */
+        if (pageProbe.current.pending && order.length === pageProbe.current.rows) {
+          pageProbe.current.pending = false
+          pendingPick.current = null
+          setLoadingTarget('')
+          setHistoryBroken(true)
+          setError(t('history.failed'))
+          return undefined
+        }
         const timer = setTimeout(() => {
           if (pagesRequested.current >= MAX_PAGE_REQUESTS) {
             pendingPick.current = null
             setLoadingTarget('')
+            setHistoryBroken(true)
             setError(t('history.failed'))
             return
           }
           pagesRequested.current += 1
           pending.tries += 1
+          pageProbe.current = { pending: true, rows: order.length }
           if (!requestOlder()) {
             pendingPick.current = null
             setLoadingTarget('')
+            setHistoryBroken(true)
             setError(t('history.failed'))
           }
         }, LOAD_PAGE_DELAY_MS)
         return () => clearTimeout(timer)
-      }, [order, nodeStore, hasMore, loadingOlder, requestOlder, t])
+      }, [order, nodeStore, hasMore, loadingOlder, requestOlder, t, historyBroken, order.length])
 
       const words = useMemo(() => normalizeWords(query), [query])
 
@@ -3472,14 +3502,17 @@ window.__ModuleLoader__.load({
                       'button',
                       {
                         type: 'button',
-                        disabled: autoLoad || loadingOlder,
+                        disabled: autoLoad || loadingOlder || historyBroken,
                         onClick: () => {
                           pagesRequested.current = 0
+                          lastLoadCount.current = order.length
                           setError('')
                           setAutoLoad(true)
                         },
                       },
-                      autoLoad || loadingOlder
+                      historyBroken
+                        ? t('history.failed')
+                        : autoLoad || loadingOlder
                         ? h(
                             'span',
                             { className: 'dsh-csearch-loading' },
