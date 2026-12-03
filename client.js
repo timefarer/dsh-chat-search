@@ -105,7 +105,7 @@ window.__ModuleLoader__.load({
     const MAX_FILES = 6
     const SEARCH_DEBOUNCE_MS = 140
     const LOAD_PAGE_DELAY_MS = 120
-    const MAX_PAGE_REQUESTS = 400
+    const MAX_PAGE_REQUESTS = 60
     /** The left rail's global-search panel id: also the `main` key it renders under. */
     const PANEL_ID = 'global-search'
     /** The Host route the global page posts to. */
@@ -147,6 +147,8 @@ window.__ModuleLoader__.load({
       'history.load': '加载全部',
       'history.loading': '加载中…',
       'history.failed': '无法自动加载更早的历史',
+      'history.abort': '中止',
+      'history.aborted': '已中止加载更早的历史',
       'jump.missing': '该内容尚未加载，请先加载全部历史',
       'clear': '清空',
       'panel.scope.label': '检索范围',
@@ -257,6 +259,8 @@ window.__ModuleLoader__.load({
       'history.load': 'Load all',
       'history.loading': 'Loading…',
       'history.failed': 'Could not load older history',
+      'history.abort': 'Stop',
+      'history.aborted': 'Stopped loading older history',
       'jump.missing': 'That message is not loaded yet; load all history first',
       'clear': 'Clear',
       'panel.scope.label': 'Search in',
@@ -365,6 +369,7 @@ window.__ModuleLoader__.load({
       '.dsh-csearch-banner{display:flex;align-items:center;gap:8px;padding:6px 8px;border:.5px dashed var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);line-height:1.45}',
       '.dsh-csearch-banner-warn{border-color:#f0d3a8;background:#fff7e6;color:#8a5300}',
       '.dsh-csearch-banner button{margin-left:auto;flex:none;height:24px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer}',
+      '.dsh-csearch-banner .dsh-csearch-abort{margin-left:0;border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary)}',
       '.dsh-csearch-banner button:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary)}',
       '.dsh-csearch-banner button:disabled{opacity:.55;cursor:default}',
       '.dsh-csearch-error{color:var(--dsw-alias-state-error-primary);line-height:1.45}',
@@ -3048,6 +3053,8 @@ window.__ModuleLoader__.load({
       const lastLoadCount = useRef(0)
       /* A page that never produced rows means this Session cannot serve older history; stop asking. */
       const [historyBroken, setHistoryBroken] = useState(false)
+      /* Wall-clock budget: a Host that never answers must not keep the panel paging forever. */
+      const loadStartedAt = useRef(0)
       const pageProbe = useRef({ pending: false, rows: 0 })
       /* A pick whose row is not loaded yet: paged in on demand, never while typing. */
       const pendingPick = useRef(null)
@@ -3183,6 +3190,12 @@ window.__ModuleLoader__.load({
         /* A page that finished without adding rows means the Host refused it (404/route gone);
            retrying would hammer it and leave the whole app stuttering, so stop once. */
         if (pagesRequested.current > 0 && order.length === lastLoadCount.current) {
+          setAutoLoad(false)
+          setHistoryBroken(true)
+          setError(t('history.failed'))
+          return undefined
+        }
+        if (Date.now() - loadStartedAt.current > 12_000) {
           setAutoLoad(false)
           setHistoryBroken(true)
           setError(t('history.failed'))
@@ -3506,6 +3519,7 @@ window.__ModuleLoader__.load({
                         onClick: () => {
                           pagesRequested.current = 0
                           lastLoadCount.current = order.length
+                          loadStartedAt.current = Date.now()
                           setError('')
                           setAutoLoad(true)
                         },
@@ -3521,6 +3535,24 @@ window.__ModuleLoader__.load({
                           )
                         : t('history.load'),
                     ),
+                autoLoad || loadingOlder || loadingTarget !== ''
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dsh-csearch-abort',
+                        onClick: () => {
+                          pagesRequested.current = MAX_PAGE_REQUESTS
+                          pendingPick.current = null
+                          setAutoLoad(false)
+                          setLoadingTarget('')
+                          setHistoryBroken(true)
+                          setError(t('history.aborted'))
+                        },
+                      },
+                      t('history.abort'),
+                    )
+                  : null,
               )
             : null,
           error === '' ? null : h('div', { className: 'dsh-csearch-error' }, error),
