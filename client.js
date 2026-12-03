@@ -106,6 +106,9 @@ window.__ModuleLoader__.load({
     const SEARCH_DEBOUNCE_MS = 140
     const LOAD_PAGE_DELAY_MS = 120
     const MAX_PAGE_REQUESTS = 60
+    /* "Load all" is capped much tighter than a jump: one refused page can fan out into dozens of
+       Host requests, so the first click must not be able to run away. */
+    const MAX_AUTOLOAD_PAGES = 8
     /** The left rail's global-search panel id: also the `main` key it renders under. */
     const PANEL_ID = 'global-search'
     /** The Host route the global page posts to. */
@@ -3243,7 +3246,7 @@ window.__ModuleLoader__.load({
         }
         lastLoadCount.current = order.length
         const timer = setTimeout(() => {
-          if (pagesRequested.current >= MAX_PAGE_REQUESTS) {
+          if (pagesRequested.current >= MAX_AUTOLOAD_PAGES) {
             setAutoLoad(false)
             breakHistory()
             setError(t('history.broken'))
