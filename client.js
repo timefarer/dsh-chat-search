@@ -147,6 +147,7 @@ window.__ModuleLoader__.load({
       'history.load': '加载全部',
       'history.loading': '加载中…',
       'history.failed': '无法自动加载更早的历史',
+      'history.broken': '该会话的更早历史在宿主侧不可用，只能搜索已加载部分',
       'history.abort': '中止',
       'history.aborted': '已中止加载更早的历史',
       'jump.missing': '该内容尚未加载，请先加载全部历史',
@@ -259,6 +260,7 @@ window.__ModuleLoader__.load({
       'history.load': 'Load all',
       'history.loading': 'Loading…',
       'history.failed': 'Could not load older history',
+      'history.broken': 'Older history is unavailable from the Host; only loaded messages are searchable',
       'history.abort': 'Stop',
       'history.aborted': 'Stopped loading older history',
       'jump.missing': 'That message is not loaded yet; load all history first',
@@ -3192,13 +3194,13 @@ window.__ModuleLoader__.load({
         if (pagesRequested.current > 0 && order.length === lastLoadCount.current) {
           setAutoLoad(false)
           setHistoryBroken(true)
-          setError(t('history.failed'))
+          setError(t('history.broken'))
           return undefined
         }
         if (Date.now() - loadStartedAt.current > 12_000) {
           setAutoLoad(false)
           setHistoryBroken(true)
-          setError(t('history.failed'))
+          setError(t('history.broken'))
           return undefined
         }
         lastLoadCount.current = order.length
@@ -3206,14 +3208,14 @@ window.__ModuleLoader__.load({
           if (pagesRequested.current >= MAX_PAGE_REQUESTS) {
             setAutoLoad(false)
             setHistoryBroken(true)
-            setError(t('history.failed'))
+            setError(t('history.broken'))
             return
           }
           pagesRequested.current += 1
           if (!requestOlder()) {
             setAutoLoad(false)
             setHistoryBroken(true)
-            setError(t('history.failed'))
+            setError(t('history.broken'))
           }
         }, LOAD_PAGE_DELAY_MS)
         return () => clearTimeout(timer)
@@ -3247,7 +3249,7 @@ window.__ModuleLoader__.load({
             return
           }
           if (historyBroken) {
-            setError(t('history.failed'))
+            setError(t('history.broken'))
             return
           }
           if (!hasMore) {
@@ -3280,7 +3282,7 @@ window.__ModuleLoader__.load({
         if (historyBroken) {
           pendingPick.current = null
           setLoadingTarget('')
-          setError(t('history.failed'))
+          setError(t('history.broken'))
           return undefined
         }
         if (!hasMore) {
@@ -3296,7 +3298,7 @@ window.__ModuleLoader__.load({
           pendingPick.current = null
           setLoadingTarget('')
           setHistoryBroken(true)
-          setError(t('history.failed'))
+          setError(t('history.broken'))
           return undefined
         }
         const timer = setTimeout(() => {
@@ -3304,7 +3306,7 @@ window.__ModuleLoader__.load({
             pendingPick.current = null
             setLoadingTarget('')
             setHistoryBroken(true)
-            setError(t('history.failed'))
+            setError(t('history.broken'))
             return
           }
           pagesRequested.current += 1
@@ -3314,7 +3316,7 @@ window.__ModuleLoader__.load({
             pendingPick.current = null
             setLoadingTarget('')
             setHistoryBroken(true)
-            setError(t('history.failed'))
+            setError(t('history.broken'))
           }
         }, LOAD_PAGE_DELAY_MS)
         return () => clearTimeout(timer)
@@ -3351,7 +3353,9 @@ window.__ModuleLoader__.load({
       }, [])
 
       const total = results.groups.length
-      const showBanner = hasMore
+      /* The banner warns that the current SEARCH may be incomplete; before typing there is no
+         search to qualify, and offering "load all" then reads like an error on an empty panel. */
+      const showBanner = hasMore && query.trim() !== ''
 
       let body
       if (query.trim() === '') {
