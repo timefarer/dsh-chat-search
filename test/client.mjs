@@ -782,6 +782,8 @@ liveTree = await settle('page-live', page.Component, liveProps)
 const openButton = findNode(liveTree, 'dsh-cg-open')
 check('session open button rendered', openButton !== null)
 if (openButton !== null) openButton.props.onClick()
+/* The switch is deferred one frame so the click can paint before a heavy Session switch. */
+await new Promise((resolve) => setTimeout(resolve, 10))
 check('open button reaches uiWorkspace.openSession', openedSessions.length === 1 && openedSessions[0] === 's1', JSON.stringify(openedSessions))
 
 /* Close that transition before the mask cases below start from a clean state. */

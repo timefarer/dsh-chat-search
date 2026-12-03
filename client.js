@@ -2729,22 +2729,6 @@ window.__ModuleLoader__.load({
       /* Click-to-landing clock starts here, before the Session switch, so it includes everything. */
       jumpTiming.requestedAt = Date.now()
       if (jump !== null && jump !== undefined) requestJump(sessionId, jump)
-      try {
-        /* Opening a Session also reveals the conversation panel (it selects the null panel id). */
-        openSession(sessionId)
-      } catch (error) {
-        endOpening()
-        console.error('[conversation-search] opening the session failed', error)
-        const layout = ctx.get('layout')
-        if (layout !== undefined && layout !== null && typeof layout.selectPanel === 'function') {
-          try {
-            layout.selectPanel(null)
-          } catch (fallbackError) {
-            console.error('[conversation-search] revealing the conversation panel failed', fallbackError)
-          }
-        }
-        return
-      }
       /* Ask for the target history at once instead of waiting for the first poll. */
       if (jump !== null && jump !== undefined && typeof jump.seq === 'number') requestThrough(ctx, sessionId, jump.seq)
       /* Mirror the page's query into the panel so both entries behave the same afterwards. */
@@ -2755,6 +2739,27 @@ window.__ModuleLoader__.load({
         requestPanelOpen(sessionId)
         openSearchTab(ctx, sessionId, { focus: false, until: panelOpenDeadline(sessionId) })
       }
+      /* Paint the acknowledgement (row spinner + opening mask) before the Session switch, which can
+         block the renderer for seconds on a large log. */
+      const open = () => {
+        try {
+          /* Opening a Session also reveals the conversation panel (it selects the null panel id). */
+          openSession(sessionId)
+        } catch (error) {
+          endOpening()
+          console.error('[conversation-search] opening the session failed', error)
+          const layout = ctx.get('layout')
+          if (layout !== undefined && layout !== null && typeof layout.selectPanel === 'function') {
+            try {
+              layout.selectPanel(null)
+            } catch (fallbackError) {
+              console.error('[conversation-search] revealing the conversation panel failed', fallbackError)
+            }
+          }
+        }
+      }
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(open)
+      else setTimeout(open, 0)
     }
 
     /** Render one segmented text run list, marking the matched runs. */
@@ -3504,11 +3509,15 @@ window.__ModuleLoader__.load({
                 h(
                   'span',
                   null,
-                  loadingTarget === ''
+                  historyBroken
+                    ? t('history.broken')
+                    : loadingTarget === ''
                     ? t('history.missing')
                     : t('history.target', { pages: pagesRequested.current }),
                 ),
-                loadingTarget !== ''
+                historyBroken
+                  ? null
+                  : loadingTarget !== ''
                   ? h(
                       'span',
                       { className: 'dsh-csearch-loading' },
@@ -3519,7 +3528,7 @@ window.__ModuleLoader__.load({
                       'button',
                       {
                         type: 'button',
-                        disabled: autoLoad || loadingOlder || historyBroken,
+                        disabled: autoLoad || loadingOlder,
                         onClick: () => {
                           pagesRequested.current = 0
                           lastLoadCount.current = order.length
@@ -3528,9 +3537,7 @@ window.__ModuleLoader__.load({
                           setAutoLoad(true)
                         },
                       },
-                      historyBroken
-                        ? t('history.failed')
-                        : autoLoad || loadingOlder
+                      autoLoad || loadingOlder
                         ? h(
                             'span',
                             { className: 'dsh-csearch-loading' },
@@ -3559,7 +3566,9 @@ window.__ModuleLoader__.load({
                   : null,
               )
             : null,
-          error === '' ? null : h('div', { className: 'dsh-csearch-error' }, error),
+          /* The banner already carries the unavailable-history sentence; a second red line would
+             just repeat it (and used to flash away on the next render). */
+          error === '' || historyBroken ? null : h('div', { className: 'dsh-csearch-error' }, error),
         ),
         h('div', { className: 'dsh-csearch-body', ref: bodyRef, onKeyDown: onListKeyDown }, body),
       )
