@@ -469,7 +469,15 @@ function localDate(date) {
 function defaultFilters() {
   const now = new Date()
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (DEFAULT_FILTER_DAYS - 1))
-  return { since: localDate(start), until: localDate(now), turns: DEFAULT_FILTER_TURNS, rolling: true, savedOn: localDate(now) }
+  return {
+    mode: 'relative',
+    days: DEFAULT_FILTER_DAYS,
+    since: localDate(start),
+    until: localDate(now),
+    turns: DEFAULT_FILTER_TURNS,
+    rolling: true,
+    savedOn: localDate(now),
+  }
 }
 
 function parseDay(value) {
@@ -527,11 +535,17 @@ function turnCount(value) {
 /**
  * Clamp one filter request from the client.
  *
- * Missing filters mean "use the defaults"; an explicit object means exactly what it says, so a
- * reader can clear both bounds and get the whole corpus back.
+ * The window is stored as an INTENT (`relative` days / `all` / `custom` dates): a relative window is
+ * recomputed from today on every request, so "last 14 days" cannot silently freeze on the day it
+ * was saved. Older clients/files only carry `since`/`until`, which are still accepted.
  */
 function normalizeFilters(input) {
   if (input === undefined || input === null || typeof input !== 'object') return defaultFilters()
+  const turns = turnCount(input.turns)
+  const today = localDate(new Date())
+  const rawDays = typeof input.days === 'number' ? input.days : Number(input.days)
+  const days = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(Math.floor(rawDays), 365) : DEFAULT_FILTER_DAYS
+  const declared = input.mode === 'relative' || input.mode === 'custom' || input.mode === 'all' ? input.mode : ''
   let since = dateString(input.since)
   let until = dateString(input.until)
   if (since !== '' && until !== '' && since > until) {
@@ -539,18 +553,30 @@ function normalizeFilters(input) {
     since = until
     until = swap
   }
-  let rolling = input.rolling === true
-  let savedOn = dateString(input.savedOn)
-  /* Legacy file (pre-1.2.4): a default-shaped window that ends in the past was the rolling
-     default, so keep it following today instead of freezing on the day it was written. */
-  if (typeof input.rolling !== 'boolean' && savedOn === '') {
-    const span = since !== '' && until !== '' ? daysBetween(since, until) + 1 : 0
-    if (until !== '' && span === DEFAULT_FILTER_DAYS && until < localDate(new Date())) {
-      rolling = true
-      savedOn = until
+  let mode = declared
+  if (mode === '') {
+    /* Legacy records: rolling meant "relative default"; empty bounds meant "all"; otherwise custom. */
+    if (input.rolling === true) mode = 'relative'
+    else if (since === '' || until === '') mode = 'all'
+    else mode = 'custom'
+  }
+  if (mode === 'relative') {
+    const start = new Date()
+    start.setDate(start.getDate() - (days - 1))
+    return {
+      mode,
+      days,
+      since: localDate(start),
+      until: today,
+      turns,
+      rolling: true,
+      savedOn: today,
     }
   }
-  return rollFilters({ since, until, turns: turnCount(input.turns), rolling, savedOn })
+  if (mode === 'all') {
+    return { mode, days, since: '', until: '', turns, rolling: false, savedOn: '' }
+  }
+  return { mode: 'custom', days, since, until, turns, rolling: false, savedOn: '' }
 }
 
 function dayStartMs(value) {
