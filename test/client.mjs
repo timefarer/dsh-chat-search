@@ -254,6 +254,13 @@ const zh = {
   'filters.unlimited': '不限',
   'filters.reset': '重置',
   'filters.modified': '已自定义',
+  'filters.lastDays': '最近 {days} 天',
+  'filters.allTime': '不限',
+  'filters.custom': '自定义',
+  'filters.today': '至今',
+  'filters.expired': '截止 {date}（{days} 天前），今天的内容不会被搜到',
+  'filters.fixToday': '改为今天',
+  'filters.summary.allTime': '不限时间',
   'filters.summary.range': '{since} ~ {until}',
   'filters.summary.turns': '最近 {count} 轮',
   'filters.summary.all': '全部范围',
@@ -939,12 +946,17 @@ if (panelOldInput !== null) panelOldInput.props.onChange({ target: { value: '远
 panelOldTree = await settle('panel-old', bodyRegistration.Component, panelOldProps)
 const panelOldText = flatten(panelOldTree).join('|')
 check('the default window hides an old Turn', !panelOldText.includes('远古标记的回复'), panelOldText.slice(0, 400))
-check('the panel shows the editable window directly', findAllInClass(panelOldTree, 'dsh-filter-input').length >= 2)
+check('the panel shows preset chips', findAllInClass(panelOldTree, 'dsh-filter-chip').length >= 3)
 check('the panel has no extra summary layer above the fields', findNode(panelOldTree, 'dsh-filter-toggle') === null)
 
+/* Custom is the only mode that reveals the raw dates. */
+const chipsOf = (tree) => findAllInClass(tree, 'dsh-filter-chip')
+const chipByText = (tree, text) => chipsOf(tree).find((node) => flatten(node).join('').includes(text)) || null
+const customChip = chipByText(panelOldTree, '自定义')
+if (customChip !== null) customChip.props.onClick()
 panelOldTree = await settle('panel-old', bodyRegistration.Component, panelOldProps)
 const dateInputs = () => findAllInClass(panelOldTree, 'dsh-filter-input').filter((node) => node.props.type === 'date')
-check('opening the filter reveals the fields', dateInputs().length === 2, String(dateInputs().length))
+check('choosing custom reveals the date fields', dateInputs().length === 2, String(dateInputs().length))
 check('the turn count field is present', findAllInClass(panelOldTree, 'dsh-filter-input').some((node) => node.props.type === 'number'))
 
 let dateFields = dateInputs()
@@ -963,11 +975,11 @@ check('clearing the window exposes the old Turn', clearedText.replace(/\|/g, '')
 
 /* Changed values are marked blue and only then does the reset become clickable. */
 let freshFilterTree = await settle('panel-filters', bodyRegistration.Component, panelProps)
-const freshToggle = findNode(freshFilterTree, 'dsh-filter-toggle')
-if (freshToggle !== null) freshToggle.props.onClick()
-freshFilterTree = await settle('panel-filters', bodyRegistration.Component, panelProps)
 const freshReset = findNode(freshFilterTree, 'dsh-filter-reset')
 check('reset is disabled while the window is untouched', freshReset !== null && freshReset.props.disabled === true, freshReset === null ? 'no reset' : String(freshReset.props.disabled))
+const freshCustom = chipByText(freshFilterTree, '自定义')
+if (freshCustom !== null) freshCustom.props.onClick()
+freshFilterTree = await settle('panel-filters', bodyRegistration.Component, panelProps)
 const freshDate = findAllInClass(freshFilterTree, 'dsh-filter-input').find((node) => node.props.type === 'date') || null
 if (freshDate !== null) freshDate.props.onChange({ target: { value: '2026-01-01' } })
 const changedFilterTree = await settle('panel-filters', bodyRegistration.Component, panelProps)

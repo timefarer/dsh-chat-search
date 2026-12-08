@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
     /** How much of a paragraph's text identifies it, matching the Host's ANCHOR_CHARS. */
     const PARAGRAPH_ANCHOR_CHARS = 80
     /** Shown in the UI so a stale client module is visible at a glance; test/build asserts it. */
-    const BUILD = 'v1.2.9'
+    const BUILD = 'v1.3.0'
 
     /** Diagnostics are off unless the reader opts in from DevTools. */
     function debugEnabled() {
@@ -232,6 +232,13 @@ window.__ModuleLoader__.load({
       'command.find': '在对话中查找',
       'command.global': '全局搜索（所有会话）',
       'filters.label': '筛选',
+      'filters.lastDays': '最近 {days} 天',
+      'filters.allTime': '不限',
+      'filters.custom': '自定义',
+      'filters.today': '至今',
+      'filters.expired': '截止 {date}（{days} 天前），今天的内容不会被搜到',
+      'filters.fixToday': '改为今天',
+      'filters.summary.allTime': '不限时间',
       'filters.since': '开始',
       'filters.until': '结束',
       'filters.turns': '最近轮次',
@@ -345,6 +352,13 @@ window.__ModuleLoader__.load({
       'command.find': 'Find in conversation',
       'command.global': 'Global search (all sessions)',
       'filters.label': 'Filter',
+      'filters.lastDays': 'Last {days} days',
+      'filters.allTime': 'Any time',
+      'filters.custom': 'Custom',
+      'filters.today': 'Today',
+      'filters.expired': 'Ends {date} ({days} days ago); today is excluded',
+      'filters.fixToday': 'Set to today',
+      'filters.summary.allTime': 'Any time',
       'filters.since': 'From',
       'filters.until': 'To',
       'filters.turns': 'Last turns',
@@ -508,6 +522,13 @@ window.__ModuleLoader__.load({
       '.dsh-filter-input--modified{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
       '.dsh-filter-badge{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;background:rgba(74,144,255,.12);color:var(--dsw-alias-brand-primary);font-size:11px;line-height:1}',
       '.dsh-filter-head{display:inline-flex;align-items:center;gap:6px}',
+      '.dsh-filter-chips{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}',
+      '.dsh-filter-chip{height:24px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}',
+      '.dsh-filter-chip--on{border-color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-weight:600}',
+      '.dsh-filter-custom{display:inline-flex;align-items:center;gap:6px}',
+      '.dsh-filter-today{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-filter-expired{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid #f0d3a8;border-radius:8px;background:#fff7e6;color:#8a5300;font-size:12px}',
+      '.dsh-filter-fix{padding:0;border:0;background:transparent;color:#0b63ce;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}',
       '.dsh-filter-number{width:64px}',
       '.dsh-filter-dash{color:var(--dsw-alias-label-secondary)}',
       '.dsh-filter-reset{height:26px;padding:0 8px;border:.5px solid transparent;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}',
@@ -887,7 +908,15 @@ window.__ModuleLoader__.load({
     function defaultFilters() {
       const now = new Date()
       const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13)
-      return { since: localDateValue(start), until: localDateValue(now), turns: 30, rolling: true, savedOn: localDateValue(now) }
+      return {
+        mode: 'relative',
+        days: 14,
+        since: localDateValue(start),
+        until: localDateValue(now),
+        turns: 30,
+        rolling: true,
+        savedOn: localDateValue(now),
+      }
     }
 
     function filterDay(value) {
@@ -903,28 +932,23 @@ window.__ModuleLoader__.load({
       return localDateValue(new Date(date.getFullYear(), date.getMonth(), date.getDate() + days))
     }
 
-    /** Move a window that is still the untouched default up to today; custom ranges never move. */
+    /** Move a relative window up to today; custom and unlimited windows never move. */
     function rollFilters(filters) {
-      if (filters.rolling !== true) return filters
+      if (filters.mode !== 'relative') return filters
       const today = localDateValue(new Date())
-      const savedOn = filters.savedOn === '' ? today : filters.savedOn
-      if (savedOn >= today) return { ...filters, savedOn: today }
-      const from = filterDay(savedOn)
-      const to = filterDay(today)
-      const delta = from === null || to === null ? 0 : Math.round((to.getTime() - from.getTime()) / 86_400_000)
-      if (delta <= 0) return { ...filters, savedOn: today }
-      return {
-        since: filters.since === '' ? '' : filterShift(filters.since, delta),
-        until: filters.until === '' ? '' : filterShift(filters.until, delta),
-        turns: filters.turns,
-        rolling: true,
-        savedOn: today,
-      }
+      const days = typeof filters.days === 'number' && filters.days > 0 ? filters.days : 14
+      const start = new Date()
+      start.setDate(start.getDate() - (days - 1))
+      return { ...filters, since: localDateValue(start), until: today, rolling: true, savedOn: today }
     }
 
-    /** Clamp one filter value; missing means "defaults", an explicit object means exactly itself. */
+    /** Keep the intent (`relative` days / `all` / `custom` dates); recompute relative windows. */
     function normalizeFilters(input) {
       if (input === null || input === undefined || typeof input !== 'object') return defaultFilters()
+      const rawDays = typeof input.days === 'number' ? input.days : Number(input.days)
+      const days = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(Math.floor(rawDays), 365) : 14
+      const rawTurns = typeof input.turns === 'number' ? input.turns : Number(input.turns)
+      const turns = Number.isFinite(rawTurns) && rawTurns > 0 ? Math.min(Math.floor(rawTurns), 5000) : 0
       let since = typeof input.since === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.since) ? input.since : ''
       let until = typeof input.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.until) ? input.until : ''
       if (since !== '' && until !== '' && since > until) {
@@ -932,21 +956,17 @@ window.__ModuleLoader__.load({
         since = until
         until = swap
       }
-      const raw = typeof input.turns === 'number' ? input.turns : Number(input.turns)
-      const turns = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 5000) : 0
-      let rolling = input.rolling === true
-      let savedOn = typeof input.savedOn === 'string' ? input.savedOn : ''
-      /* Legacy host record: a default-shaped window ending in the past was the rolling default. */
-      if (typeof input.rolling !== 'boolean' && savedOn === '') {
-        const from = since === '' ? null : filterDay(since)
-        const to = until === '' ? null : filterDay(until)
-        const span = from === null || to === null ? 0 : Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1
-        if (until !== '' && span === 14 && until < localDateValue(new Date())) {
-          rolling = true
-          savedOn = until
-        }
+      let mode = input.mode === 'relative' || input.mode === 'all' || input.mode === 'custom' ? input.mode : ''
+      if (mode === '') {
+        if (input.rolling === true) mode = 'relative'
+        else if (since === '' || until === '') mode = 'all'
+        else mode = 'custom'
       }
-      return rollFilters({ since, until, turns, rolling, savedOn })
+      if (mode === 'relative') {
+        return rollFilters({ mode, days, since: '', until: '', turns, rolling: true, savedOn: '' })
+      }
+      if (mode === 'all') return { mode, days, since: '', until: '', turns, rolling: false, savedOn: '' }
+      return { mode: 'custom', days, since, until, turns, rolling: false, savedOn: '' }
     }
 
     function dayStart(value) {
@@ -978,22 +998,23 @@ window.__ModuleLoader__.load({
 
     /** Whether two windows are the same, so an unchanged load never re-runs a search. */
     function sameFilters(a, b) {
-      return a.since === b.since && a.until === b.until && a.turns === b.turns
+      return a.mode === b.mode && a.days === b.days && a.since === b.since && a.until === b.until && a.turns === b.turns
     }
 
     /** One-line description of the active window, shown next to both filter panels. */
     function filtersSummary(t, filters) {
-      const parts = []
-      if (filters.since !== '' || filters.until !== '') {
-        parts.push(
-          t('filters.summary.range', {
-            since: filters.since === '' ? t('filters.unlimited') : shortDate(filters.since),
-            until: filters.until === '' ? t('filters.unlimited') : shortDate(filters.until),
-          }),
-        )
+      let range
+      if (filters.mode === 'all') {
+        range = t('filters.summary.allTime')
+      } else if (filters.mode === 'custom') {
+        range = t('filters.summary.range', {
+          since: filters.since === '' ? t('filters.unlimited') : shortDate(filters.since),
+          until: filters.until === '' ? t('filters.unlimited') : shortDate(filters.until),
+        })
+      } else {
+        range = t('filters.relative', { days: filters.days || 14 }) + ' · ' + t('filters.today')
       }
-      if (filters.turns > 0) parts.push(t('filters.summary.turns', { count: filters.turns }))
-      return parts.length === 0 ? t('filters.summary.all') : parts.join(' · ')
+      return filters.turns > 0 ? range + ' · ' + t('filters.summary.turns', { count: filters.turns }) : range
     }
 
     // #endregion
@@ -2967,8 +2988,7 @@ window.__ModuleLoader__.load({
 
     /** Whether the window differs from the default "last 14 days / 30 turns" one. */
     function filtersModified(value) {
-      const defaults = defaultFilters()
-      return value.since !== defaults.since || value.until !== defaults.until || value.turns !== defaults.turns
+      return value.mode !== 'relative' || (value.days || 14) !== 14 || value.turns !== 30
     }
 
     /**
@@ -2976,43 +2996,103 @@ window.__ModuleLoader__.load({
      *
      * Empty dates and a zero turn count mean "no bound"; the reset button restores the defaults.
      */
-    function filterFields(t, value, onChange) {
-      /* Any hand edit turns the window from "last 14 days" into a fixed range: it stops following
-         today, which is what the reader asked for by typing dates. */
-      const update = (patch) => onChange({ ...value, ...patch, rolling: false, savedOn: '' })
-      /* Compare against the window the control would show untouched, so each changed value can be
-         marked separately and the reset can stay disabled while nothing changed. */
+    function filterFields(t, value, onChange, compact) {
+      const today = localDateValue(new Date())
       const defaults = defaultFilters()
       const modified = filtersModified(value)
+      const relative = value.mode === 'relative'
+      const allTime = value.mode === 'all'
+      const custom = value.mode === 'custom'
       const fieldClass = (changed) => (changed ? 'dsh-filter-input dsh-filter-input--modified' : 'dsh-filter-input')
+      const preset = (days) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            className: relative && (value.days || 14) === days ? 'dsh-filter-chip dsh-filter-chip--on' : 'dsh-filter-chip',
+            'aria-pressed': relative && (value.days || 14) === days,
+            onClick: () => onChange({ ...value, mode: 'relative', days, rolling: true, savedOn: today }),
+          },
+          t('filters.lastDays', { days }),
+        )
+      const chips = [preset(7), preset(14)]
+      if (!compact) chips.push(preset(30))
+      chips.push(
+        h(
+          'button',
+          {
+            type: 'button',
+            className: allTime ? 'dsh-filter-chip dsh-filter-chip--on' : 'dsh-filter-chip',
+            'aria-pressed': allTime,
+            onClick: () => onChange({ ...value, mode: 'all', rolling: false, savedOn: '' }),
+          },
+          t('filters.allTime'),
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: custom ? 'dsh-filter-chip dsh-filter-chip--on' : 'dsh-filter-chip',
+            'aria-pressed': custom,
+            onClick: () => {
+              if (custom) return
+              onChange({
+                ...value,
+                mode: 'custom',
+                since: value.since === '' ? localDateValue(new Date(Date.now() - 13 * 86_400_000)) : value.since,
+                until: value.until === '' ? today : value.until,
+                rolling: false,
+                savedOn: '',
+              })
+            },
+          },
+          t('filters.custom'),
+        ),
+      )
+      const expired = custom && value.until !== '' && value.until < today
+      const behind = expired ? Math.max(1, Math.round((dayStart(today) - dayStart(value.until)) / 86_400_000)) : 0
       return h(
         'div',
         { className: 'dsh-filter-body' },
-        h(
-          'label',
-          { className: 'dsh-filter-field' },
-          h('span', { className: 'dsh-filter-label' }, t('filters.since')),
-          h('input', {
-            type: 'date',
-            className: fieldClass(value.since !== defaults.since),
-            value: value.since,
-            'aria-label': t('filters.since'),
-            onChange: (event) => update({ since: event.target.value }),
-          }),
-        ),
-        h('span', { className: 'dsh-filter-dash', 'aria-hidden': 'true' }, '~'),
-        h(
-          'label',
-          { className: 'dsh-filter-field' },
-          h('span', { className: 'dsh-filter-label' }, t('filters.until')),
-          h('input', {
-            type: 'date',
-            className: fieldClass(value.until !== defaults.until),
-            value: value.until,
-            'aria-label': t('filters.until'),
-            onChange: (event) => update({ until: event.target.value }),
-          }),
-        ),
+        h('span', { className: 'dsh-filter-chips' }, chips),
+        custom
+          ? h(
+              'span',
+              { className: 'dsh-filter-custom' },
+              h('input', {
+                type: 'date',
+                className: fieldClass(value.since !== defaults.since),
+                value: value.since,
+                'aria-label': t('filters.since'),
+                onChange: (event) => onChange({ ...value, mode: 'custom', since: event.target.value, rolling: false, savedOn: '' }),
+              }),
+              h('span', { className: 'dsh-filter-dash', 'aria-hidden': 'true' }, '~'),
+              h('input', {
+                type: 'date',
+                className: fieldClass(true),
+                value: value.until,
+                'aria-label': t('filters.until'),
+                onChange: (event) => onChange({ ...value, mode: 'custom', until: event.target.value, rolling: false, savedOn: '' }),
+              }),
+              h(
+                'label',
+                { className: 'dsh-filter-today' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: value.until === today,
+                  onChange: (event) =>
+                    onChange({
+                      ...value,
+                      mode: 'custom',
+                      until: event.target.checked ? today : value.until,
+                      rolling: false,
+                      savedOn: '',
+                    }),
+                }),
+                t('filters.today'),
+              ),
+            )
+          : null,
         h(
           'label',
           { className: 'dsh-filter-field dsh-filter-field-turns' },
@@ -3026,7 +3106,12 @@ window.__ModuleLoader__.load({
             placeholder: t('filters.unlimited'),
             'aria-label': t('filters.turns'),
             onChange: (event) =>
-              update({ turns: event.target.value === '' ? 0 : Math.max(0, Math.floor(Number(event.target.value) || 0)) }),
+              onChange({
+                ...value,
+                turns: event.target.value === '' ? 0 : Math.max(0, Math.floor(Number(event.target.value) || 0)),
+                rolling: value.mode === 'relative',
+                savedOn: value.mode === 'relative' ? today : '',
+              }),
           }),
         ),
         h(
@@ -3039,6 +3124,22 @@ window.__ModuleLoader__.load({
           },
           t('filters.reset'),
         ),
+        expired
+          ? h(
+              'span',
+              { className: 'dsh-filter-expired' },
+              t('filters.expired', { date: shortDate(value.until), days: behind }),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dsh-filter-fix',
+                  onClick: () => onChange({ ...value, mode: 'custom', until: today, rolling: false, savedOn: '' }),
+                },
+                t('filters.fixToday'),
+              ),
+            )
+          : null,
       )
     }
 
@@ -3048,7 +3149,7 @@ window.__ModuleLoader__.load({
         'div',
         { className: 'dsh-filters' },
         filterHead(t, value),
-        filterFields(t, value, onChange),
+        filterFields(t, value, onChange, false),
       )
     }
 
@@ -3068,7 +3169,7 @@ window.__ModuleLoader__.load({
         'div',
         { className: 'dsh-filters dsh-filters-compact' },
         filterHead(t, value),
-        filterFields(t, value, onChange),
+        filterFields(t, value, onChange, true),
       )
     }
 
