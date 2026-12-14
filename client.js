@@ -157,6 +157,7 @@ window.__ModuleLoader__.load({
       'history.aborted': '已中止加载更早的历史',
       'jump.missing': '该内容尚未加载，请先加载全部历史',
       'jump.unloaded': '这条结果位于更早的历史中，当前无法跳转（宿主历史不可用）',
+      'jump.timeout': '这段历史暂时加载不出来，已停止（可重启后再试）',
       'clear': '清空',
       'panel.scope.label': '检索范围',
       'panel.scope.all': '全部',
@@ -279,6 +280,7 @@ window.__ModuleLoader__.load({
       'history.aborted': 'Stopped loading older history',
       'jump.missing': 'That message is not loaded yet; load all history first',
       'jump.unloaded': 'This result lives in older history that the Host cannot load right now',
+      'jump.timeout': 'That history could not be loaded; stopped (retry after a restart)',
       'clear': 'Clear',
       'panel.scope.label': 'Search in',
       'panel.scope.all': 'All',
@@ -783,6 +785,23 @@ window.__ModuleLoader__.load({
     const jumpTiming = { requestedAt: 0, lastMs: 0, last: null, reasserts: 0 }
     /** Readers currently showing a Session that may be asked to jump next. */
     const jumpListeners = new Set()
+    /** Panels listening for the outcome of a jump they started (landed / gave up). */
+    const jumpOutcomeListeners = new Set()
+
+    function onJumpOutcome(listener) {
+      jumpOutcomeListeners.add(listener)
+      return () => jumpOutcomeListeners.delete(listener)
+    }
+
+    function emitJumpOutcome(sessionId, ok) {
+      for (const listener of jumpOutcomeListeners) {
+        try {
+          listener(sessionId, ok)
+        } catch (error) {
+          console.error('[conversation-search] jump outcome listener failed', error)
+        }
+      }
+    }
 
     /** The frame-wide "opening a Session" transition, shared by the page and the jump pill. */
     const openingState = { active: false, sessionId: '', title: '', kind: '', turn: null, phase: 'open', token: 0, timer: null }
@@ -2776,6 +2795,8 @@ window.__ModuleLoader__.load({
         paragraph: typeof jump.paragraph === 'string' ? jump.paragraph : '',
         turn: typeof jump.turn === 'number' ? jump.turn : undefined,
         tries: 0,
+        /* Host paging requests for this click are capped so a refusing Session cannot fan out. */
+        requests: 0,
         at: Date.now(),
       })
       for (const listener of jumpListeners) {
@@ -3455,13 +3476,22 @@ window.__ModuleLoader__.load({
         if (input !== null) input.focus()
       }, [sessionId])
 
+      /* Set while a panel click is waiting for its history, so the outcome only touches the panel
+         that started it (a global jump also runs through the same runner). */
+      const panelJump = useRef(false)
+
       const onPick = useCallback(
         (item, words) => {
           /* Rows that only exist in the Host corpus have no rendered node yet. Ask the Host for
              that history and let the jump runner land when the row appears; if it cannot, the
              runner gives up and the reader keeps the message below. */
           if (item.external === true && rowsOf(item.key).length === 0) {
+            if (historyBroken) {
+              setError(t('history.broken'))
+              return
+            }
             if (typeof item.seq === 'number' && typeof requestThroughSeq === 'function') {
+              panelJump.current = true
               requestJump(sessionId, {
                 seq: item.seq,
                 kind: 'paragraph',
@@ -3502,6 +3532,23 @@ window.__ModuleLoader__.load({
           setError('')
         },
         [hasMore, t, historyBroken],
+      )
+
+      /* A panel-started jump that gave up must say so and stop retrying this Session. */
+      useEffect(
+        () =>
+          onJumpOutcome((sessionIdOfJump, ok) => {
+            if (sessionIdOfJump !== sessionId || !panelJump.current) return
+            panelJump.current = false
+            setLoadingTarget('')
+            if (ok) {
+              setError('')
+              return
+            }
+            setError(t('jump.timeout'))
+            breakHistory()
+          }),
+        [sessionId, t, breakHistory],
       )
 
       /* Drive a pending pick: try the landing, and page one older slice per turn until the row
@@ -4777,9 +4824,10 @@ window.__ModuleLoader__.load({
         if (!pendingJumps.has(sessionId)) return undefined
         let cancelled = false
         let timer = null
-        const finish = () => {
+        const finish = (ok) => {
           pendingJumps.delete(sessionId)
           endOpening()
+          emitJumpOutcome(sessionId, ok === true)
         }
         const tick = () => {
           if (cancelled) return
@@ -4787,20 +4835,25 @@ window.__ModuleLoader__.load({
           if (pending === undefined) return
           pending.tries += 1
           if (pending.tries > 60 || Date.now() - pending.at > 20_000) {
-            finish()
+            finish(false)
             return
           }
           /* The nearest-node fallback is only safe once nothing older can still arrive. */
           const allowNearest = hasMoreRef.current === false || pending.tries > 20
           const target = resolveJump(orderRef.current, nodesRef.current, pending, allowNearest)
           if (target !== null && jumpToNode(target.key, pending.words, pending.paragraph)) {
-            finish()
+            finish(true)
             return
           }
           /* Only after the first attempt failed do we switch to the "locating" copy: a landing
              that finishes immediately must close the mask instead of flashing a second phase. */
           if (pending.tries === 1) setOpeningPhase('locate')
-          if (pending.tries === 1 || pending.tries % 8 === 0) requestThroughSeq(pending.seq)
+          if (pending.tries === 1 || pending.tries % 8 === 0) {
+            if (pending.requests < 3) {
+              pending.requests += 1
+              requestThroughSeq(pending.seq)
+            }
+          }
           /* Poll tightly right after opening: the first rows usually land within a frame or two. */
           timer = setTimeout(tick, pending.tries <= 3 ? 60 : 120)
         }
