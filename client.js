@@ -153,6 +153,7 @@ window.__ModuleLoader__.load({
       'history.loading': '加载中…',
       'history.failed': '无法自动加载更早的历史',
       'history.broken': '该会话的更早历史在宿主侧不可用，只能搜索已加载部分',
+      'history.retry': '重试',
       'history.abort': '中止',
       'history.aborted': '已中止加载更早的历史',
       'jump.missing': '该内容尚未加载，请先加载全部历史',
@@ -276,6 +277,7 @@ window.__ModuleLoader__.load({
       'history.loading': 'Loading…',
       'history.failed': 'Could not load older history',
       'history.broken': 'Older history is unavailable from the Host; only loaded messages are searchable',
+      'history.retry': 'Retry',
       'history.abort': 'Stop',
       'history.aborted': 'Stopped loading older history',
       'jump.missing': 'That message is not loaded yet; load all history first',
@@ -3277,6 +3279,19 @@ window.__ModuleLoader__.load({
           /* Storage is a convenience; the in-memory flag still stops this visit. */
         }
       }, [sessionId])
+      /* A remembered failure is not permanent: let the reader retry this Session once more. */
+      const retryHistory = useCallback(() => {
+        try {
+          const key = 'dsh-chat-search.historyUnavailable'
+          const raw = window.localStorage.getItem(key)
+          const ids = Array.isArray(JSON.parse(raw)) ? JSON.parse(raw) : []
+          window.localStorage.setItem(key, JSON.stringify(ids.filter((id) => id !== sessionId)))
+        } catch (error) {
+          /* Unreadable storage means there was nothing to clear. */
+        }
+        setHistoryBroken(false)
+        setError('')
+      }, [sessionId])
       useEffect(() => {
         try {
           const raw = window.localStorage.getItem('dsh-chat-search.historyUnavailable')
@@ -3500,7 +3515,8 @@ window.__ModuleLoader__.load({
                 paragraph: item.anchor || '',
               })
               requestThroughSeq(item.seq)
-              pendingPick.current = { item, words, tries: 0 }
+              /* The jump runner owns this row; the pending-pick effect below would page older
+                 slices by its node key, which host-only rows never have. */
               setLoadingTarget(item.key)
               setError('')
               return
@@ -3847,9 +3863,25 @@ window.__ModuleLoader__.load({
                   : null,
               )
             : null,
-          /* The banner already carries the unavailable-history sentence; a second red line would
-             just repeat it (and used to flash away on the next render). */
-          error === '' || historyBroken ? null : h('div', { className: 'dsh-csearch-error' }, error),
+          /* The banner stays hidden, so this line is the only place a failed/unavailable history
+             can be reported; never suppress it. */
+          error === ''
+            ? null
+            : h(
+                'div',
+                { className: 'dsh-csearch-error' },
+                h('span', null, error),
+                historyBroken
+                  ? h(
+                      'button',
+                      { type: 'button', className: 'dsh-filter-fix', onClick: retryHistory },
+                      t('history.retry'),
+                    )
+                  : null,
+              ),
+          loadingTarget !== '' && error === ''
+            ? h('div', { className: 'dsh-csearch-summary' }, t('history.loading'))
+            : null,
         ),
         h('div', { className: 'dsh-csearch-body', ref: bodyRef, onKeyDown: onListKeyDown }, body),
       )
