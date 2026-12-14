@@ -2396,7 +2396,11 @@ window.__ModuleLoader__.load({
           const foreign = isGlobal ? bindingConflicts(shortcuts, preferred).filter((id) => !ours(id)) : []
           const defaults =
             foreign.length === 0
-              ? { 'desktop:macos': preferred, 'desktop:windows': preferred, 'desktop:linux': preferred }
+              ? Object.fromEntries(
+                  ['desktop:macos', 'desktop:windows', 'desktop:linux', 'web:macos', 'web:windows', 'web:linux'].map(
+                    (profile) => [profile, preferred],
+                  ),
+                )
               : {}
           let registered = false
           try {
@@ -2444,7 +2448,9 @@ window.__ModuleLoader__.load({
             }
             debugLog('shortcut registry refused the binding', { id: command.id, code: preferred.code, message: String(error && error.message) })
           }
-          if (!registered) debugLog('shortcut command could not be registered', { id: command.id })
+          if (!registered) {
+            console.warn('[conversation-search] shortcut command was not registered:', command.id, String(error && error.message))
+          }
         }
       }
       /* The page listener is the only binding the Web runtime gets, and on desktop it stays quiet
@@ -3208,6 +3214,7 @@ window.__ModuleLoader__.load({
       const useChat = props.useChat
       const useSession = props.useSession
       const requestOlder = props.requestOlder
+      const requestThroughSeq = props.requestThroughSeq
 
       const order = useChat((snapshot) => snapshot.order)
       const nodeStore = useChat((snapshot) => snapshot.nodes)
@@ -3450,9 +3457,24 @@ window.__ModuleLoader__.load({
 
       const onPick = useCallback(
         (item, words) => {
-          /* Rows that only exist in the Host corpus have no rendered node: no paging attempt,
-             because the Host's UI-history route is exactly what can be unavailable. */
+          /* Rows that only exist in the Host corpus have no rendered node yet. Ask the Host for
+             that history and let the jump runner land when the row appears; if it cannot, the
+             runner gives up and the reader keeps the message below. */
           if (item.external === true && rowsOf(item.key).length === 0) {
+            if (typeof item.seq === 'number' && typeof requestThroughSeq === 'function') {
+              requestJump(sessionId, {
+                seq: item.seq,
+                kind: 'paragraph',
+                words,
+                anchor: item.anchor || '',
+                paragraph: item.anchor || '',
+              })
+              requestThroughSeq(item.seq)
+              pendingPick.current = { item, words, tries: 0 }
+              setLoadingTarget(item.key)
+              setError('')
+              return
+            }
             setError(t('jump.unloaded'))
             return
           }
@@ -4962,6 +4984,7 @@ window.__ModuleLoader__.load({
                       locale: NS,
                       inject: (sessionId) => ({
                         requestOlder: () => loadOlderPage(ctx, sessionId),
+                        requestThroughSeq: (seq) => requestThrough(ctx, sessionId, seq),
                       }),
                     },
                     SearchPanel,

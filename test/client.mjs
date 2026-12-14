@@ -853,11 +853,12 @@ check(
   'find shortcut binds Ctrl/Cmd+F',
   findDefinition !== undefined && findDefinition.defaults['desktop:windows'].code === 'KeyF' && findDefinition.defaults['desktop:windows'].modifiers[0] === 'primary',
 )
-/* The Web runtime only admits a short allow-list; a rejected web default throws before anything is
-   stored, which would also drop the desktop binding. Keep the registry desktop-only. */
 check(
-  'find shortcut declares no web default',
-  findDefinition !== undefined && Object.keys(findDefinition.defaults).every((key) => !key.startsWith('web:')),
+  'find shortcut declares every platform profile',
+  findDefinition !== undefined &&
+    ['desktop:macos', 'desktop:windows', 'desktop:linux', 'web:macos', 'web:windows', 'web:linux'].every(
+      (profile) => findDefinition.defaults[profile] !== undefined,
+    ),
   findDefinition === undefined ? 'no definition' : JSON.stringify(Object.keys(findDefinition.defaults)),
 )
 const resolution = findDefinition === undefined ? null : findDefinition.resolve()
@@ -875,8 +876,10 @@ check(
   globalDefinition === undefined ? 'no definition' : JSON.stringify(globalDefinition.defaults),
 )
 check(
-  'global shortcut declares no web default',
-  globalDefinition !== undefined && Object.keys(globalDefinition.defaults).every((key) => !key.startsWith('web:')),
+  'a bound global command declares every platform profile',
+  globalDefinition !== undefined &&
+    (Object.keys(globalDefinition.defaults).length === 0 ||
+      Object.keys(globalDefinition.defaults).length === 6),
   globalDefinition === undefined ? 'no definition' : JSON.stringify(Object.keys(globalDefinition.defaults)),
 )
 
