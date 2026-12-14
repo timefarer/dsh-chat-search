@@ -2414,7 +2414,10 @@ window.__ModuleLoader__.load({
              reload, HMR), and the second apply would otherwise "discover" itself as the owner and
              move the shortcut to another key. */
           const ours = (id) => id === command.id || id.startsWith('conversation-search.')
-          const foreign = isGlobal ? bindingConflicts(shortcuts, preferred).filter((id) => !ours(id)) : []
+          /* Both commands must register even when their preferred combo is taken: registering the
+             command with no default keeps it visible in Settings, and the page listener still
+             handles the preferred key. */
+          const foreign = bindingConflicts(shortcuts, preferred).filter((id) => !ours(id))
           const defaults =
             foreign.length === 0
               ? Object.fromEntries(
@@ -2424,6 +2427,7 @@ window.__ModuleLoader__.load({
                 )
               : {}
           let registered = false
+          let failure = ''
           try {
             const dispose = shortcuts.register({
               id: command.id,
@@ -2449,7 +2453,8 @@ window.__ModuleLoader__.load({
             }
             registered = true
           } catch (error) {
-            const owners = isGlobal ? bindingConflicts(shortcuts, preferred).filter((id) => !ours(id)) : []
+            failure = String(error && error.message)
+            const owners = bindingConflicts(shortcuts, preferred).filter((id) => !ours(id))
             if (isGlobal && owners.length === 0) {
               /* Our own earlier apply already registered it: keep that binding and stay quiet. */
               globalBinding = preferred
@@ -2470,7 +2475,7 @@ window.__ModuleLoader__.load({
             debugLog('shortcut registry refused the binding', { id: command.id, code: preferred.code, message: String(error && error.message) })
           }
           if (!registered) {
-            console.warn('[conversation-search] shortcut command was not registered:', command.id, String(error && error.message))
+            console.warn('[conversation-search] shortcut command was not registered:', command.id, failure)
           }
         }
       }
