@@ -95,14 +95,16 @@ export function apply(ctx) {
      share the same single-flight build, so an early search and the warm-up never duplicate work. */
   ctx.effect(() => {
     let stopped = false
-    const warm = () => {
+    const warm = (quiet) => {
       if (stopped) return
-      index.ensure().catch((error) => {
+      index.ensure(false, quiet).catch((error) => {
         console.error('[conversation-search] background index refresh failed', error)
       })
     }
-    const initial = setTimeout(warm, STARTUP_WARM_DELAY_MS)
-    const maintain = setInterval(warm, INDEX_MAINTAIN_INTERVAL_MS)
+    /* The start-up build may surface its progress if a search page opens mid-build; every later
+       background refresh is silent, so an open result page never flickers or blocks. */
+    const initial = setTimeout(() => warm(false), STARTUP_WARM_DELAY_MS)
+    const maintain = setInterval(() => warm(true), INDEX_MAINTAIN_INTERVAL_MS)
     if (typeof initial.unref === 'function') initial.unref()
     if (typeof maintain.unref === 'function') maintain.unref()
     return () => {
@@ -701,7 +703,7 @@ function createIndex(ctx) {
      spinner. `done` counts records handed to a batch, not records that parsed successfully. */
   let progress = { active: false, done: 0, total: 0 }
 
-  async function rebuild(force) {
+  async function rebuild(force, quiet) {
     const buildStarted = Date.now()
     const query = ctx.get('sessionQuery')
     if (query === undefined) throw new Error('sessionQuery is unavailable')
@@ -718,7 +720,9 @@ function createIndex(ctx) {
       records.push({ header: { id: session.id, title: '' } })
       knownIds.add(session.id)
     }
-    progress = { active: true, done: 0, total: Math.min(records.length, MAX_SESSIONS) }
+    /* Background refreshes must be invisible: they keep the surface counters current but never
+       turn on the "building" progress the page polls for. */
+    if (quiet !== true) progress = { active: true, done: 0, total: Math.min(records.length, MAX_SESSIONS) }
     const next = new Map()
     let budget = MAX_TOTAL_CHARS
     if (force) stored.clear()
@@ -772,7 +776,7 @@ function createIndex(ctx) {
             return undefined
           } finally {
             /* Count each Session as it finishes, not each batch of 8: the page polls this. */
-            progress.done += 1
+            if (quiet !== true) progress.done += 1
           }
         }),
       )
@@ -786,7 +790,7 @@ function createIndex(ctx) {
     for (const item of pendingWrites) await writeCachedEntry(item.id, item.diskSignature, item.entry)
     if (diskSignatures.size > 0) await pruneCache(next)
 
-    progress = { active: false, done: progress.total, total: progress.total }
+    if (quiet !== true) progress = { active: false, done: progress.total, total: progress.total }
     cache.clear()
     for (const [id, entry] of next) cache.set(id, entry)
     builtAt = Date.now()
@@ -804,7 +808,7 @@ function createIndex(ctx) {
   }
 
   return {
-    async ensure(force) {
+    async ensure(force, quiet) {
       const now = Date.now()
       const age = now - builtAt
       if (!force) {
@@ -813,7 +817,7 @@ function createIndex(ctx) {
         if (cache.size > 0 && age < INDEX_TTL_MS && !liveMoved(ctx, cache)) return cache
       }
       if (building !== null) return building
-      building = rebuild(force).finally(() => {
+      building = rebuild(force, quiet).finally(() => {
         building = null
       })
       return building

@@ -4,12 +4,14 @@
 
 - **启动后自动预热索引，并一直在后台保持最新**：DSH 启动约 1.5 秒后先建一次；之后每 15 秒做一次轻量检查，索引超过 30 秒就自动在后台刷新。第一次打开搜索通常已经就绪，用一段时间后再打开也不用等。
 - 你发新消息时，搜索仍会立即把新内容算进去（不用等后台那一轮）；如果搜索正好赶上后台刷新，两者共用同一次构建，不会重复。
+- **后台刷新完全静默**：不会出现「正在建立索引」进度，也不会切换或打断当前页面；只有首次冷启动（缓存为空）和手动刷新索引才会显示进度。
 - 磁盘缓存照常生效，只重读改动过的会话。
 
 **English**
 
 - **The index warms up after launch and stays fresh in the background**: about 1.5 seconds after DSH starts the plugin builds it once, then a light check every 15 seconds lets it refresh itself in the background when it is older than 30 seconds. The first search is usually ready, and later searches do not wait either.
 - New messages are still included immediately when you search (no waiting for the background pass); if a search meets a background refresh, both share the same build.
+- **Background refreshes are completely silent**: they never show the “Building the index…” progress and never swap or interrupt the current page; only a cold start (empty cache) or a manual “Refresh index” shows progress.
 - The disk cache still applies: only changed sessions are re-read.
 
 ## 1.3.1
