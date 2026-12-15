@@ -20,6 +20,8 @@ const ROUTE_PATH = '/conversation-search/api'
 const MAX_BODY_BYTES = 128 * 1024
 /** Corpus refreshes reuse parsed Sessions for this long. */
 const INDEX_TTL_MS = 30_000
+/** Wait this long after the Host starts before warming the index in the background. */
+const STARTUP_WARM_DELAY_MS = 3_000
 /** A hard floor between rebuilds, so a streaming reply cannot rebuild on every keystroke. */
 const INDEX_MIN_AGE_MS = 2_500
 /** A stored log has no cheap revision: its parsed entry is reused for this long between rebuilds.
@@ -86,6 +88,17 @@ export function apply(ctx) {
       }),
     'conversation-search: api route',
   )
+  /* Warm the index after the Host has finished starting, so the first search does not pay for the
+     build. It is single-flight like any search, so a query arriving earlier joins the same build. */
+  ctx.effect(() => {
+    const timer = setTimeout(() => {
+      index.ensure().catch((error) => {
+        console.error('[conversation-search] start-up index warm failed', error)
+      })
+    }, STARTUP_WARM_DELAY_MS)
+    if (typeof timer.unref === 'function') timer.unref()
+    return () => clearTimeout(timer)
+  }, 'conversation-search: warm index on start-up')
 }
 
 // #region HTTP plumbing -------------------------------------------------------
