@@ -1,5 +1,15 @@
 # 更新记录
 
+## 1.3.2
+
+- **启动后自动预热索引**：DSH 启动约 3 秒后，插件会在后台开始建索引，第一次打开搜索通常已经就绪，不用再等「正在建立索引」。
+- 如果搜索操作比预热更早发生，两者共用同一次构建，不会重复建立；磁盘缓存照常生效，只重读改动过的会话。
+
+**English**
+
+- **The index warms up automatically after launch**: about 3 seconds after DSH starts, the plugin builds the index in the background, so the first search is usually ready without waiting on “Building the index…”.
+- If a search arrives before the warm-up, both share the same build (no duplicate work); the disk cache still applies and only changed sessions are re-read.
+
 ## 1.3.1
 
 - **修掉插件页的「未能完成同步」**：1.3.0 在 Web 端注册快捷键失败时，会抛 `ReferenceError: error is not defined`，插件页因此显示红色同步提示；现在报错路径不会再中断插件加载。
