@@ -21,7 +21,9 @@ const MAX_BODY_BYTES = 128 * 1024
 /** Corpus refreshes reuse parsed Sessions for this long. */
 const INDEX_TTL_MS = 30_000
 /** Wait this long after the Host starts before warming the index in the background. */
-const STARTUP_WARM_DELAY_MS = 3_000
+const STARTUP_WARM_DELAY_MS = 1_500
+/** The background maintainer checks this often; `ensure()` itself decides whether to rebuild. */
+const INDEX_MAINTAIN_INTERVAL_MS = 15_000
 /** A hard floor between rebuilds, so a streaming reply cannot rebuild on every keystroke. */
 const INDEX_MIN_AGE_MS = 2_500
 /** A stored log has no cheap revision: its parsed entry is reused for this long between rebuilds.
@@ -88,17 +90,27 @@ export function apply(ctx) {
       }),
     'conversation-search: api route',
   )
-  /* Warm the index after the Host has finished starting, so the first search does not pay for the
-     build. It is single-flight like any search, so a query arriving earlier joins the same build. */
+  /* Keep the corpus warm for the whole process, not just once: the first check happens shortly
+     after start-up, then a light timer lets `ensure()` rebuild when its TTL has passed. Searches
+     share the same single-flight build, so an early search and the warm-up never duplicate work. */
   ctx.effect(() => {
-    const timer = setTimeout(() => {
+    let stopped = false
+    const warm = () => {
+      if (stopped) return
       index.ensure().catch((error) => {
-        console.error('[conversation-search] start-up index warm failed', error)
+        console.error('[conversation-search] background index refresh failed', error)
       })
-    }, STARTUP_WARM_DELAY_MS)
-    if (typeof timer.unref === 'function') timer.unref()
-    return () => clearTimeout(timer)
-  }, 'conversation-search: warm index on start-up')
+    }
+    const initial = setTimeout(warm, STARTUP_WARM_DELAY_MS)
+    const maintain = setInterval(warm, INDEX_MAINTAIN_INTERVAL_MS)
+    if (typeof initial.unref === 'function') initial.unref()
+    if (typeof maintain.unref === 'function') maintain.unref()
+    return () => {
+      stopped = true
+      clearTimeout(initial)
+      clearInterval(maintain)
+    }
+  }, 'conversation-search: warm and maintain the index')
 }
 
 // #region HTTP plumbing -------------------------------------------------------
