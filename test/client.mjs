@@ -338,7 +338,9 @@ const services = {
     platform: 'windows',
     register(definition) {
       const binding = definition.defaults === undefined ? null : definition.defaults['desktop:windows']
-      if (binding !== null && binding !== undefined && binding.code === 'KeyQ') throw new Error('overlapping default binding')
+      if (binding !== null && binding !== undefined && (binding.code === 'KeyQ' || binding.code === 'KeyF')) {
+        throw new Error('overlapping default binding')
+      }
       shortcutDefinitions.push(definition)
       return () => {}
     },
@@ -346,7 +348,11 @@ const services = {
       if (binding !== null && binding !== undefined && binding.code === 'KeyQ') {
         return { keys: 'Ctrl+Alt+Q', conflicts: ['another-plugin.split-session'], issue: undefined }
       }
-      return { keys: 'Ctrl+F', conflicts: [], issue: undefined }
+      if (binding !== null && binding !== undefined && binding.code === 'KeyF') {
+        /* DSH 0.3.0's file preview registers Ctrl+F as a fixed action while enabled. */
+        return { keys: 'Ctrl+F', conflicts: ['documentPreview.source.find'], issue: undefined }
+      }
+      return { keys: 'Ctrl+Alt+K', conflicts: [], issue: undefined }
     },
   },
 }
@@ -850,8 +856,12 @@ check('mask cleared when the open fails', maskTree === null, JSON.stringify(flat
 const findDefinition = shortcutDefinitions.find((definition) => definition.id === 'conversation-search.find')
 check('find shortcut registered', findDefinition !== undefined, JSON.stringify(shortcutDefinitions.map((d) => d.id)))
 check(
-  'find shortcut binds Ctrl/Cmd+F',
-  findDefinition !== undefined && findDefinition.defaults['desktop:windows'].code === 'KeyF' && findDefinition.defaults['desktop:windows'].modifiers[0] === 'primary',
+  'find shortcut avoids the host Ctrl+F and binds Ctrl/Cmd+Alt+K',
+  findDefinition !== undefined &&
+    findDefinition.defaults['desktop:windows'].code === 'KeyK' &&
+    findDefinition.defaults['desktop:windows'].modifiers.includes('alt') &&
+    findDefinition.defaults['desktop:windows'].modifiers.includes('primary'),
+  findDefinition === undefined ? 'no definition' : JSON.stringify(findDefinition.defaults['desktop:windows']),
 )
 check(
   'find shortcut declares every platform profile',
@@ -994,7 +1004,7 @@ check(
 )
 const changedReset = findNode(changedFilterTree, 'dsh-filter-reset')
 check('reset becomes clickable after a change', changedReset !== null && changedReset.props.disabled === false, changedReset === null ? 'no reset' : String(changedReset.props.disabled))
-check('a changed window is labelled', flatten(changedFilterTree).join('|').includes('已自定义'), flatten(changedFilterTree).join('|').slice(0, 220))
+check('a changed window carries no 已自定义 label', !flatten(changedFilterTree).join('|').includes('已自定义'), flatten(changedFilterTree).join('|').slice(0, 220))
 
 const pageFilterBar = findNode(pageTree, 'dsh-filters')
 check('the page shows the filter bar', pageFilterBar !== null, flatten(pageTree).join('|').slice(0, 300))
