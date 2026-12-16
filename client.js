@@ -223,6 +223,7 @@ window.__ModuleLoader__.load({
       'global.legend': '▾ 展开 / 收起 　 点击段落即可跳转并高亮',
       'global.refreshing': '正在刷新索引',
       'global.jumping': '正在打开会话并定位…',
+      'panel.jumping': '正在定位并跳转…',
       'global.refreshingHint': '正在建立索引…',
       'jump.label': '跳转',
       'jump.paraHint': '跳到这一段并高亮命中内容',
@@ -245,7 +246,7 @@ window.__ModuleLoader__.load({
       'config.diskCache': '磁盘缓存',
       'config.diskCacheHint': '保存解析结果，重启后只重读有变化的会话',
       'config.chatCtrlF': '会话搜索快捷键兼容',
-      'config.chatCtrlFHint': '文档编辑区固定占用 Ctrl/Cmd+F；在文件或编辑器之外，按它仍会打开会话搜索',
+      'config.chatCtrlFHint': '开启 DSH「新版文件预览」后，文档的文本/代码预览区固定占用 Ctrl/Cmd+F；聊天等普通区域按它仍会打开会话搜索',
       'config.save': '保存',
       'config.saved': '已保存',
       'config.saving': '正在保存…',
@@ -361,6 +362,7 @@ window.__ModuleLoader__.load({
       'global.legend': '▾ Expand / collapse 　 Click a paragraph to jump and highlight',
       'global.refreshing': 'Refreshing…',
       'global.jumping': 'Opening the session and locating…',
+      'panel.jumping': 'Locating and jumping…',
       'global.refreshingHint': 'Building the index…',
       'jump.label': 'Jump',
       'jump.paraHint': 'Jump to this paragraph and highlight the match',
@@ -383,7 +385,7 @@ window.__ModuleLoader__.load({
       'config.diskCache': 'Disk cache',
       'config.diskCacheHint': 'Keep parsed results on disk so only changed sessions are re-read after a restart',
       'config.chatCtrlF': 'Conversation-search shortcut compatibility',
-      'config.chatCtrlFHint': 'Document editors permanently use Ctrl/Cmd+F; outside files and editors it still opens conversation search',
+      'config.chatCtrlFHint': 'With DSH’s new file preview enabled, text/code document previews permanently use Ctrl/Cmd+F; in chat and other plain areas it still opens conversation search',
       'config.save': 'Save',
       'config.saved': 'Saved',
       'config.saving': 'Saving…',
@@ -449,12 +451,12 @@ window.__ModuleLoader__.load({
       '.dsh-csearch-snippet mark{padding:0 1px;border-radius:2px;background:rgba(255,199,0,.45);color:inherit}',
       '.dsh-csearch-summary{padding:2px 8px 6px;color:var(--dsw-alias-label-secondary);font-size:11px}',
       '.dsh-cg-page{display:flex;flex-direction:column;flex:1 1 auto;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size-secondary,13px)}',
-      '.dsh-cg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex:none;width:100%;max-width:1080px;margin:0 auto;padding:28px 32px 0;box-sizing:border-box;transition:padding-top .22s ease}',
-      '.dsh-cg-page--hero .dsh-cg-head{padding-top:clamp(56px,15vh,150px)}',
+      '.dsh-cg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex:none;width:100%;max-width:1080px;margin:0 auto;padding:28px 32px 0;box-sizing:border-box}',
+      '.dsh-cg-page--hero .dsh-cg-bar{padding-top:clamp(56px,15vh,150px)}',
       '.dsh-cg-head-text{min-width:0}',
       '.dsh-cg-title{margin:0;font-size:calc(var(--dsh-content-font-size,14px) + 7px);font-weight:600;line-height:1.3}',
       '.dsh-cg-sub{margin:8px 0 0;color:var(--dsw-alias-label-secondary);line-height:1.6}',
-      '.dsh-cg-bar{flex:none;display:flex;flex-direction:column;gap:10px;width:100%;max-width:1080px;margin:0 auto;padding:16px 32px 12px;box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l1)}',
+      '.dsh-cg-bar{flex:none;display:flex;flex-direction:column;gap:10px;width:100%;max-width:1080px;margin:0 auto;padding:16px 32px 12px;box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l1);transition:padding-top .22s ease}',
       '.dsh-cg-row{display:flex;align-items:center;gap:8px}',
       '.dsh-cg-field{display:flex;align-items:center;gap:8px;flex:1;min-width:0;height:38px;padding:0 10px 0 12px;border:.5px solid var(--dsw-alias-border-l3);border-radius:12px;background:var(--dsw-alias-bg-layer-1);transition:border-color .15s}',
       '.dsh-cg-field:hover{border-color:var(--dsw-alias-border-l2)}',
@@ -4105,6 +4107,18 @@ window.__ModuleLoader__.load({
                   shortcutNotice.fallback === true
                     ? t('shortcut.fallback', { keys: shortcutNotice.keys })
                     : t('shortcut.conflict', { keys: shortcutNotice.keys, ids: shortcutNotice.ids.join(', ') }),
+                ),
+              ),
+          loadingTarget === ''
+            ? null
+            : h(
+                'div',
+                { className: 'dsh-csearch-banner dsh-csearch-jump', role: 'status', 'aria-live': 'polite' },
+                h(
+                  'span',
+                  { className: 'dsh-csearch-loading' },
+                  h('span', { className: 'dsh-cg-spinner dsh-cg-spinner-sm', 'aria-hidden': 'true' }),
+                  t('panel.jumping'),
                 ),
               ),
           showBanner
