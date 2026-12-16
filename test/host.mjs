@@ -206,6 +206,18 @@ async function post(body) {
   return { status, body: JSON.parse(payload || 'null') }
 }
 
+const optionReply = await post({ action: 'options' })
+check(
+  'options endpoint reports the plugin defaults',
+  optionReply.status === 200 &&
+    optionReply.body.value.options.defaultDays === 14 &&
+    optionReply.body.value.options.defaultTurns === 30 &&
+    optionReply.body.value.options.backgroundIndex === true &&
+    optionReply.body.value.options.diskCache === true &&
+    optionReply.body.value.options.chatCtrlF === true,
+  JSON.stringify(optionReply.body),
+)
+
 // #region scope semantics ------------------------------------------------------
 
 const all = await post({ action: 'search', query: '侧边栏', scope: 'all' })
@@ -464,7 +476,7 @@ const ctx2 = {
     },
   },
 }
-apply(ctx2)
+apply(ctx2, { defaultDays: 7, defaultTurns: 5, backgroundIndex: false, diskCache: false, chatCtrlF: false })
 let reloaded = ''
 await routes2[0].handler(
   {
@@ -478,6 +490,29 @@ await routes2[0].handler(
   { statusCode: 0, setHeader() {}, end(chunk) { reloaded = String(chunk || '') } },
 )
 check('a fresh instance reads the persisted history', JSON.parse(reloaded).value.recent[0] === 'sb.css', reloaded.slice(0, 200))
+
+let configured = ''
+await routes2[0].handler(
+  {
+    method: 'POST',
+    url: '/conversation-search/api',
+    headers: {},
+    async *[Symbol.asyncIterator]() {
+      yield Buffer.from(JSON.stringify({ action: 'options' }))
+    },
+  },
+  { statusCode: 0, setHeader() {}, end(chunk) { configured = String(chunk || '') } },
+)
+const configuredOptions = JSON.parse(configured).value.options
+check(
+  'row config overrides the plugin options',
+  configuredOptions.defaultDays === 7 &&
+    configuredOptions.defaultTurns === 5 &&
+    configuredOptions.backgroundIndex === false &&
+    configuredOptions.diskCache === false &&
+    configuredOptions.chatCtrlF === false,
+  configured,
+)
 
 // #endregion
 

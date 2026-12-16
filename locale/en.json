@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Session search",
-    "description": "Search chat history across all sessions or the current one: paragraph text and file names both match, with date-range and per-session turn filters; results expand as session → question → paragraph, and a jump lands on the match with the words highlighted."
+    "description": "Search your conversation history — every session at once or just the open one. Paragraphs and file names both match; click a result to open the session and land on the highlighted text. Filter by date range and turns per session. Use the magnifier in the conversation header or Ctrl/Cmd+Alt+K for the panel, and Global search in the left rail or Ctrl/Cmd+Alt+Q for every session.",
+    "detail": "docs/DETAIL.md"
   }
 }
