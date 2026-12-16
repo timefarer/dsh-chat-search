@@ -452,7 +452,6 @@ window.__ModuleLoader__.load({
       '.dsh-csearch-summary{padding:2px 8px 6px;color:var(--dsw-alias-label-secondary);font-size:11px}',
       '.dsh-cg-page{display:flex;flex-direction:column;flex:1 1 auto;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size-secondary,13px)}',
       '.dsh-cg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex:none;width:100%;max-width:1080px;margin:0 auto;padding:28px 32px 0;box-sizing:border-box}',
-      '.dsh-cg-page--hero .dsh-cg-bar{padding-top:clamp(56px,15vh,150px)}',
       '.dsh-cg-head-text{min-width:0}',
       '.dsh-cg-title{margin:0;font-size:calc(var(--dsh-content-font-size,14px) + 7px);font-weight:600;line-height:1.3}',
       '.dsh-cg-sub{margin:8px 0 0;color:var(--dsw-alias-label-secondary);line-height:1.6}',
@@ -4911,7 +4910,6 @@ window.__ModuleLoader__.load({
         )
       }
 
-      const heroEmpty = query.trim() === '' && !firstBuild
       return h(
         'div',
         { className: 'dsh-cg-page', ref: pageRef },
