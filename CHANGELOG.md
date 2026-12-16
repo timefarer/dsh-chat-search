@@ -2,25 +2,21 @@
 
 ## 1.3.2
 
-- **启动后自动预热索引，并一直在后台保持最新**：DSH 启动约 1.5 秒后先建一次；之后每 15 秒做一次轻量检查，索引超过 30 秒就自动在后台刷新。第一次打开搜索通常已经就绪，用一段时间后再打开也不用等。
-- 你发新消息时，搜索仍会立即把新内容算进去（不用等后台那一轮）；如果搜索正好赶上后台刷新，两者共用同一次构建，不会重复。
-- **后台刷新完全静默**：不会出现「正在建立索引」进度，也不会切换或打断当前页面；只有首次冷启动（缓存为空）和手动刷新索引才会显示进度。
-- 磁盘缓存照常生效，只重读改动过的会话。
-- **快捷键默认值改为 `Ctrl/Cmd+Alt+K`，不再抢占文件查找**：DSH 0.3.0 的新版文件预览把 `Ctrl+F` 注册成不可修改的固定命令，可编辑命令与它重叠时无法执行。会话搜索现在改用 `Ctrl/Cmd+Alt+K`（被占用时依次尝试 J、E）；插件页的「Ctrl/Cmd+F 场景兼容」开启后，会话内 `Ctrl/Cmd+F` 按区域分工：文本/代码预览区查找文件内容，聊天等区域仍打开会话搜索，避免与「新版文件预览」互相抢占。
-- **插件页可以直接配置**：默认时间范围、默认每会话轮次、后台索引、磁盘缓存、`Ctrl/Cmd+F` 场景兼容；设置直接放在插件页说明下方，不进入二级配置页，也不加底色；时间范围使用带间隔和勾选标记的自绘下拉菜单；快捷键本身仍在「设置 → 通用设置 → 快捷键」里管理。
-- **插件页和 README 重写**：说明改成先说能做什么、在哪里打开；截图基于真实界面，只保留不含个人信息的标题、搜索与筛选区域，结果与对话均为虚构示例，并附细节说明。
-- 去掉筛选栏的「已自定义」标签（选最近 7 天时曾误显示）；点击全局搜索结果后顶部显示「正在打开会话并定位…」，点击会话搜索面板中的结果时显示「正在定位并跳转…」，直到跳转完成。
+- **后台索引常驻**：DSH 启动约 1.5 秒后先预热一次；之后每 15 秒做一次轻量检查，索引超过 30 秒就在后台自动刷新。第一次打开搜索通常已就绪。搜索与后台刷新共用同一次构建，不会重复计算；新消息会立即参与搜索，不用等后台那一轮。
+- **后台刷新不再打扰**：自动刷新时不显示进度、不切换页面；只有冷启动（缓存为空）和手动刷新才显示进度。磁盘缓存照常生效，只重读有变化的会话。
+- **Ctrl/Cmd+F 场景兼容**：默认快捷键改为 `Ctrl/Cmd+Alt+K`（被占用时依次尝试 J、E），不再与「新版文件预览」的固定快捷键冲突。插件页可开启「Ctrl/Cmd+F 场景兼容」：开启后，会话内 `Ctrl/Cmd+F` 按区域分工——文本/代码预览区查找文件内容，聊天等区域仍打开会话搜索。
+- **插件页直接配置**：默认时间范围、默认每会话轮次、后台索引、磁盘缓存、Ctrl/Cmd+F 场景兼容。时间范围使用自绘下拉菜单（与触发按钮留有间隔、圆角、带选中勾选）。
+- **跳转等待有提示**：点全局搜索结果后顶部显示「正在打开会话并定位…」；点会话搜索面板中的结果时显示「正在定位并跳转…」，直到跳转完成；会话搜索面板中等待历史加载时，之前隐藏的加载横幅也会显示出来。
+- 修复筛选栏在「最近 7 天」等预设下误显示「已自定义」标签的问题。
 
 **English**
 
-- **The index warms up after launch and stays fresh in the background**: about 1.5 seconds after DSH starts the plugin builds it once, then a light check every 15 seconds lets it refresh itself in the background when it is older than 30 seconds. The first search is usually ready, and later searches do not wait either.
-- New messages are still included immediately when you search (no waiting for the background pass); if a search meets a background refresh, both share the same build.
-- **Background refreshes are completely silent**: they never show the “Building the index…” progress and never swap or interrupt the current page; only a cold start (empty cache) or a manual “Refresh index” shows progress.
-- The disk cache still applies: only changed sessions are re-read.
-- **The default shortcut is now `Ctrl/Cmd+Alt+K` instead of `Ctrl/Cmd+F`**: DSH 0.3.0's new file preview registers `Ctrl/Cmd+F` as a fixed, unchangeable action, and an editable command that overlaps it cannot execute. Conversation search now uses `Ctrl/Cmd+Alt+K` (falling back to J, then E when taken). With “Ctrl/Cmd+F scope compatibility” enabled, Ctrl/Cmd+F in a conversation works by area: text/code previews find within the file, while chat and other areas still open conversation search — no clash with the new file preview.
-- **Settings live on the plugin page**: default time range, default turns per session, background index, disk cache, and Ctrl/Cmd+F scope compatibility — placed under the plugin description with no extra config page and no tinted background. The time range uses a custom dropdown with a gap and a check mark. Shortcuts stay under Settings → General → Shortcuts instead of a second copy.
-- **The plugin page and README are rewritten**: they lead with what the plugin does and where to open it. Screenshots are based on the real interface, keeping only non-personal title, search and filter chrome; results and conversations are fictional examples with a detail legend.
-- The “Custom” badge is removed from the filter bar (it appeared for the 7/30-day presets); a Global search result click shows “Opening the session and locating…” at the top, and a session-search result click shows “Locating and jumping…” until the jump completes.
+- **Always-on background index**: about 1.5 seconds after DSH starts, the index warms up once; a light check every 15 seconds then refreshes it in the background once it is older than 30 seconds, so the first search is usually ready. Searches share the same build with a background refresh instead of doing the work twice, and new messages are searchable immediately without waiting for the background pass.
+- **Quiet background refreshes**: automatic refreshes show no progress and never swap the page; only a cold start (empty cache) or a manual refresh shows progress. The disk cache still re-reads only changed sessions.
+- **Ctrl/Cmd+F scope compatibility**: the default shortcut is now `Ctrl/Cmd+Alt+K` (falling back to J, then E when taken), so it no longer clashes with the fixed shortcut of DSH's new file preview. The plugin page can turn on “Ctrl/Cmd+F scope compatibility”: inside a conversation, Ctrl/Cmd+F works by area — text/code previews find within the file, while chat and other areas still open conversation search.
+- **Settings directly on the plugin page**: default time range, default turns per session, background index, disk cache, and Ctrl/Cmd+F scope compatibility. The time range uses a custom dropdown with a gap under the trigger, rounded corners and a check mark on the selected option.
+- **Visible wait feedback for jumps**: clicking a Global search result shows “Opening the session and locating…” at the top; clicking a session-search result shows “Locating and jumping…” until the jump finishes. The loading banner that was previously hidden while the panel waits for older history is shown again.
+- Fixed the “Custom” badge that appeared wrongly in the filter bar for presets such as “Last 7 days”.
 
 ## 1.3.1
 
