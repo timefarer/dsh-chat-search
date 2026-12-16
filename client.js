@@ -244,7 +244,7 @@ window.__ModuleLoader__.load({
       'config.diskCache': '磁盘缓存',
       'config.diskCacheHint': '保存解析结果，重启后只重读有变化的会话',
       'config.chatCtrlF': '聊天区 Ctrl/Cmd+F',
-      'config.chatCtrlFHint': '聊天区按 Ctrl/Cmd+F 也能打开会话搜索；编辑器与文件预览内始终让位',
+      'config.chatCtrlFHint': '聊天区也能用 Ctrl/Cmd+F 打开搜索；文件内仍由宿主查找',
       'config.save': '保存',
       'config.saved': '已保存',
       'config.saving': '正在保存…',
@@ -381,7 +381,7 @@ window.__ModuleLoader__.load({
       'config.diskCache': 'Disk cache',
       'config.diskCacheHint': 'Keep parsed results on disk so only changed sessions are re-read after a restart',
       'config.chatCtrlF': 'Ctrl/Cmd+F in chat',
-      'config.chatCtrlFHint': 'Ctrl/Cmd+F opens conversation search in a plain chat area; editors and file previews always keep it',
+      'config.chatCtrlFHint': 'Ctrl/Cmd+F also opens search in chat; inside files it still finds in the file',
       'config.save': 'Save',
       'config.saved': 'Saved',
       'config.saving': 'Saving…',
@@ -556,7 +556,7 @@ window.__ModuleLoader__.load({
       '.dsh-filter-input--modified{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
       '.dsh-filter-badge{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;background:rgba(74,144,255,.12);color:var(--dsw-alias-brand-primary);font-size:11px;line-height:1}',
       '.dsh-filter-head{display:inline-flex;align-items:center;gap:6px}',
-      '.dsh-cfg-card{display:flex;flex-direction:column;gap:14px;margin:12px 0;padding:16px 18px;border:.5px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1)}',
+      '.dsh-cfg-card{display:flex;flex-direction:column;gap:14px;margin:12px 0;padding:16px 18px;border:0;border-radius:14px;background:var(--dsw-alias-bg-layer-2,#f3f5f8)}',
       '.dsh-cfg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}',
       '.dsh-cfg-headtext{display:flex;flex-direction:column;gap:3px;min-width:0}',
       '.dsh-cfg-title{font-size:15px;font-weight:600;line-height:1.35}',
@@ -4344,7 +4344,11 @@ window.__ModuleLoader__.load({
 
       /* A search page opens ready to type. The slot may mount this page while it is still hidden,
          and the click that revealed it can steal focus a moment later, so retry after it settles. */
+      /* The input is usable only once a build is no longer running. Keep that protection and retry
+         focus when the lock lifts: the page can be visible the whole time while the first build runs. */
+      const inputLocked = indexBuilt === true && (refreshing || (build !== null && build.active === true))
       useEffect(() => {
+        if (inputLocked) return undefined
         const input = inputRef.current
         if (input === null || typeof input.focus !== 'function') return undefined
         const timers = []
@@ -4391,7 +4395,7 @@ window.__ModuleLoader__.load({
           observer.disconnect()
           timers.forEach((timer) => clearTimeout(timer))
         }
-      }, [])
+      }, [inputLocked])
 
       /* Warm the Host index in the background, so the first query is not the one paying for it. */
       useEffect(() => {
@@ -4923,6 +4927,7 @@ window.__ModuleLoader__.load({
                 spellCheck: false,
                 autoComplete: 'off',
                 'aria-label': t('global.placeholder'),
+                disabled: refreshingNow,
                 onChange,
                 onKeyDown,
               }),

@@ -49,10 +49,10 @@
     "CHANGELOG.md",
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
-    "docs/example-global.en.png",
-    "docs/example-global.zh.png",
-    "docs/example-panel.en.png",
-    "docs/example-panel.zh.png"
+    "docs/preview-global.zh.svg",
+    "docs/preview-global.en.svg",
+    "docs/preview-panel.zh.svg",
+    "docs/preview-panel.en.svg"
   ],
   "scripts": {
     "check": "node --check index.js && node --check client.js",
