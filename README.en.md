@@ -5,61 +5,71 @@
 
 [简体中文](README.md) | English
 
-**Global and in-session search for DeepSeek Harness (`dsh`)**: search chat history across every
-session or just the open one, and retrieve both **paragraph text** and **file names** — find it
-even when you only remember the file. **Filter** results by **date range** and **each session's
-recent turns**; hits expand as a **session → question → paragraph** tree, and a click lands on the
-match with the words highlighted. Defaults to the last 14 days and the latest 30 turns per
-session; leave either empty to search everything.
+**Search for DeepSeek Harness (`dsh`)**: find your conversation history across every session or just the
+open one. Paragraph text, questions and file names all match; click a result to open the session and land
+on the highlighted words. Results expand as session → question → paragraph.
 
-> Status: 1.3.2 (re-checked on DSH 0.2.2-rc.3), targets DSH ≥ 0.2.0-rc.1. Best effort — the plugin leans on a few undocumented
-> DOM anchors and client services, so a future DSH release may break it; fixes follow quickly.
+The default window is the last 14 days and the latest 30 turns of each session. Both can be changed on
+the plugin page or set to unlimited.
+
+> Status: 1.3.2, verified on DSH 0.3.0-rc.1; targets DSH ≥ 0.2.0-rc.1. Best effort — the plugin uses a
+> few undocumented DOM anchors and client services, so a future DSH release may break it; fixes follow quickly.
+
+## Where it is
+
+- **In-conversation search**: the magnifier in the conversation header, or `Ctrl/Cmd+Alt+K`; results open
+  in the right sidebar.
+- **Global search**: “Global search” in the left rail, or `Ctrl/Cmd+Alt+Q`; clicking a result opens that
+  session.
+
+Both shortcuts can be changed under Settings → General → Shortcuts. `Ctrl/Cmd+F` is no longer taken by
+default: it still opens conversation search in a plain chat area, but yields to the Host inside editors
+and file previews.
 
 ## Screenshots
 
-**Global search**: a full page in the main area, with scope chips, the filter window, and the
-session → question → paragraph tree.
+**Global search — every session at once.** Type a keyword; results group by session → question →
+paragraph with the matched words highlighted.
 
-![Global search](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/global.png)
+![Global search example: searching for “refund flow” with results grouped by session, question and paragraph](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/example-global.en.png)
 
-**In-conversation search**: the right-sidebar panel, grouped by turn, showing the matched
-paragraphs, file names and hit counts.
+**In-conversation search — just the open chat.** The sidebar groups hits by turn and shows the question,
+reply, paragraph and hit count.
 
-![In-conversation panel](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/panel.png)
+![Conversation search example: matches in the open conversation](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/example-panel.en.png)
 
-## Why this one
+> The conversations and files in these images are fictional example data.
 
-- **File names are searchable** — attachments, tool-call path arguments and `apply_patch`
-  headers are indexed, and a file hit is a result row of its own. When the text is forgotten but
-  the file name is not, this is the part that matters.
-- **Structured results** — session → question → paragraph, with five scope modes; you see which
-  question an answer belongs to before choosing the paragraph.
-- **Controlled range** — a date window and "last N turns per session", so "the last two weeks"
-  or "the last 30 turns" is a filter instead of something you eyeball afterwards.
-- **Readable at a glance** — global search takes over the main area as a full result tree, not a
-  panel squeezed into a corner.
-- **One numbering on both sides** — turns use the DSH Turn number and paragraph numbers run
-  across every reply message of a Turn, so the global page and the panel show the same
-  "Turn N / Paragraph M".
-- **Visible landing** — a click opens the session, pages in missing history, resolves the turn,
-  then highlights the matched words with the browser's own find styling that follows scrolling;
-  the landed paragraph also gets a **blue selection wash**, distinct from the amber keywords.
-- **One keystroke** — `Ctrl/Cmd+F` opens the panel, `Ctrl/Cmd+Alt+Q` the global page (Alt, because `Ctrl+Shift+F` is the IME simplified/traditional toggle and `Ctrl+Alt+F` belongs to another plugin); Enter jumps to the first hit. Tabs close with the host's own `Ctrl+W`.
+## What it does
+
+- **Text and file names both match**: attachment names, paths in tool arguments and files changed through
+  `apply_patch` enter the index; file hits get their own row.
+- **Two entry points**: the current session (right sidebar) and every session (full page), using the same
+  search.
+- **Five scopes**: session + question + paragraph (default), session + question, session only, question
+  only, paragraph only.
+- **Filter window**: last 14 days and 30 turns per session by default; “Any time” and “Custom” are
+  available. A custom range can end at “Today”; a fixed end already in the past is flagged with a
+  “Set to today” button.
+- **Readable results**: each turn shows the question first, followed by the matching reply paragraphs.
+  One click lands on the paragraph and highlights the matched words.
+- **Reliable jumps**: history not loaded in the UI is fetched on demand; a click sends at most 3 Host
+  requests, and a failure is reported instead of retried forever.
+- **Chinese and English**, following the Host language; light and dark themes.
 
 ## Install
 
 **In the app (recommended)**
 
-DSH → **Plugins** page → **Add plugin** → search `dsh-chat-search` → **Install**.
+DSH → **Plugins** → **Add plugin** → search `dsh-chat-search` → **Install**.
 
-**DSH CLI**
+**Command line**
 
 ```sh
 dsh plugin add dsh-chat-search
 ```
 
-Add `--profile <name>` to target a specific profile (desktop builds usually use `desktop`,
-plain `dsh web` uses `web`):
+Target a specific profile (desktop usually uses `desktop`, plain `dsh web` uses `web`):
 
 ```sh
 dsh plugin --profile desktop add dsh-chat-search
@@ -71,62 +81,58 @@ dsh plugin --profile desktop add dsh-chat-search
 dsh plugin add link:<path-to-this-directory>
 ```
 
-> **Restart DSH completely** after installing: the Host half is loaded once at process start, so
-> a page refresh is not enough (release desktop builds have no reload menu).
+> Restart DSH completely after installing: the Host half is loaded once at process start, so a page
+> refresh is not enough.
 
-## Usage
+## Plugin settings
 
-1. Click the magnifier in the conversation header, or press `Ctrl/Cmd+F`;
-2. Type — results group by turn and show role, paragraph index and hit count;
-3. Click a hit; the conversation scrolls to that paragraph and the matched words are marked;
-4. Narrow the window with the filter line (`10-27 ~ 11-09 · last 30 turns`);
-5. For other sessions, open **Global search** in the left rail and read the
-   session → question → paragraph tree.
+Open `Plugins → Session search`:
 
-## Filter window
+| Setting | Default | Effect |
+|---|---|---|
+| Default time range | Last 14 days | Default window for new searches: 7 / 14 / 30 days or unlimited |
+| Default turns per session | 30 | Only the latest N turns of each session; 0 means unlimited |
+| Background index | On | Warms up ~1.5 s after launch, then checks every 15 s and refreshes in the background when older than 30 s. Off = build on search only |
+| Disk cache | On | Caches parsed sessions on disk so a restart re-reads only changed sessions. Off = neither read nor write it |
+| Ctrl/Cmd+F in chat | On | In a plain chat area Ctrl/Cmd+F opens conversation search; editors and file previews always keep it |
 
-| Dimension | Default | Empty | Semantics |
-|---|---|---|---|
-| Date range | last 14 days (today included) | either end empty = unbounded | the **turn's user-message time**, not the session creation time |
-| Turn count | last 30 turns | empty or 0 = unlimited | the last N turns of each session, then the date filter |
+Shortcuts themselves are not duplicated here: manage them in Settings → General → Shortcuts, where
+conflicts are reported and keys can be rebound.
 
-- Global search clips each session separately; the in-conversation panel applies it to the
-  current session only.
-- "Turn N" in results is always the real ordinal inside the session, so filtering never shifts
-  where a jump lands.
-- Changing a filter re-runs the current search immediately.
+Background refreshes are silent: they never show “Building the index…” or interrupt the current page.
+Only a cold start (no cache) and the manual “Refresh index” button show progress.
 
 ## Privacy
 
 - Reads **local** session logs only, through the Host's `sessionQuery` service.
-- Writes two small files under `<DSH_PROFILE_DIR>/plugin-data/conversation-search/`:
-  `recent.json` (last 8 queries) and `filters.json` (the window). Nothing else.
-- Sends **no network requests**. The Host route rejects calls without the browser credential (401).
+- Writes three kinds of files under `~/.dsh/conversation-search/`: `recent.json` (last 8 queries),
+  `filters.json` (filter window) and `index/v1/*.json` (per-session index cache, about 4 MB).
+- **No external network**: the only request is browser → this plugin's own Host route, same origin,
+  loopback, and missing browser credentials return 401.
 
-### About the market's "network" badge
+### About the market's “network” badge
 
-The market's "What it can do" list comes from a **static scan**: any `fetch(` in the source marks the
-plugin as "network", without looking at where the request goes. This plugin's only call is
-**browser → its own Host route**:
+The market's “What it can do” list comes from a static scan: any `fetch(` marks the plugin as “network”,
+without looking at where the request goes. This plugin's only call is:
 
 ```
-page → POST /conversation-search/api  (same origin, loopback, browser credential required)
+page → POST /conversation-search/api (same origin, loopback, browser credential required)
 ```
 
-There are no external URLs, no telemetry, and no update checks. The badge means "can make a request",
-not "talks to the internet".
+There are no external URLs, no telemetry, and no update checks.
 
 ## Compatibility and limits
 
-- Targets DSH `>=0.2.0-rc.1`; uses the official `slots`, `sidebar`, `shortcuts`, `webServer`,
-  `sessionQuery` and `uiWorkspace` APIs, plus the `data-chat-node-key` / `data-chat-flow` DOM
-  anchors to locate a message.
-- The index is rebuilt from `sessionQuery` with a 30 s TTL; corpora are capped at 400 sessions /
-  8M characters, and one response returns at most 30 sessions × 12 questions × 8 paragraphs.
+- Targets DSH `>=0.2.0-rc.1`; uses the official `slots` / `sidebar` / `shortcuts` / `webServer` /
+  `sessionQuery` / `uiWorkspace` APIs, plus the `data-chat-node-key` and `data-chat-flow` DOM anchors.
+- The index is rebuilt at most every 30 s; corpora are capped at 400 sessions / 8M characters; one
+  response returns at most 30 sessions × 12 questions × 8 paragraphs.
 - No regex mode, no injected-context toggle, no HTTP search endpoint for other tools.
-- The index is built on the Host main thread, so the first search of a very large history has
-  one noticeable wait; later searches hit the cache.
-- Debug logging: run `__dshChatSearchDebug = true` in DevTools and look for `[dsh-chat-search]`.
+- The first index build runs on the Host main thread; background maintenance only re-reads changed
+  sessions.
+- In-conversation search covers loaded messages plus the Host index's full history; a jump can only land
+  on history the Host can load.
+- Debug: run `__dshChatSearchDebug = true` in DevTools and look for `[dsh-chat-search]` logs.
 
 ## Development
 
@@ -135,14 +141,12 @@ npm run check   # node --check on both halves
 npm test        # headless Host suite + headless client suite
 ```
 
-Both suites are dependency-free: the Host suite folds synthetic session logs and drives the HTTP
-route; the client suite loads `client.js` with a minimal React runtime and asserts the
-registrations, the panel tree, the global page, the jump payload, the filter window and the
-shortcut.
+Both suites are dependency-free: the Host suite folds synthetic session logs and drives the HTTP route;
+the client suite loads `client.js` with a minimal React runtime and asserts the registrations, the panel
+tree, the global page, the jump payload, the filter window and the shortcuts.
 
-Design notes are in Chinese under [`docs/`](docs/): [`SHOWCASE.md`](docs/SHOWCASE.md)
-(walkthrough) and [`FEATURES.md`](docs/FEATURES.md) (capability list); known limits are in
-[`docs/KNOWN-ISSUES.md`](docs/KNOWN-ISSUES.md).
+Design notes: [`docs/SHOWCASE.md`](docs/SHOWCASE.md), [`docs/FEATURES.md`](docs/FEATURES.md); known
+limits: [`docs/KNOWN-ISSUES.md`](docs/KNOWN-ISSUES.md).
 
 ## License
 

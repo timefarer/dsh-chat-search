@@ -234,6 +234,20 @@ window.__ModuleLoader__.load({
       'command.find': '在对话中查找',
       'command.global': '全局搜索（所有会话）',
       'filters.label': '筛选',
+      'config.title': '搜索设置',
+      'config.defaultDays': '默认时间范围',
+      'config.defaultTurns': '默认每个会话轮次',
+      'config.turnsHint': '0 表示不限',
+      'config.backgroundIndex': '后台索引',
+      'config.backgroundIndexHint': '启动后在后台预热并保持最新；关闭后只在搜索时建立',
+      'config.diskCache': '磁盘缓存',
+      'config.diskCacheHint': '保存解析结果，重启后只重读有变化的会话',
+      'config.chatCtrlF': '聊天区 Ctrl/Cmd+F',
+      'config.chatCtrlFHint': '聊天区按 Ctrl/Cmd+F 也能打开会话搜索；编辑器与文件预览内始终让位',
+      'config.save': '保存',
+      'config.saved': '已保存',
+      'config.saving': '正在保存…',
+      'config.failed': '保存失败：{message}',
       'filters.lastDays': '最近 {days} 天',
       'filters.allTime': '不限',
       'filters.custom': '自定义',
@@ -356,6 +370,20 @@ window.__ModuleLoader__.load({
       'command.find': 'Find in conversation',
       'command.global': 'Global search (all sessions)',
       'filters.label': 'Filter',
+      'config.title': 'Search settings',
+      'config.defaultDays': 'Default time range',
+      'config.defaultTurns': 'Default turns per session',
+      'config.turnsHint': '0 means unlimited',
+      'config.backgroundIndex': 'Background index',
+      'config.backgroundIndexHint': 'Warm and refresh the index in the background after launch; when off, it is built on search only',
+      'config.diskCache': 'Disk cache',
+      'config.diskCacheHint': 'Keep parsed results on disk so only changed sessions are re-read after a restart',
+      'config.chatCtrlF': 'Ctrl/Cmd+F in chat',
+      'config.chatCtrlFHint': 'Ctrl/Cmd+F opens conversation search in a plain chat area; editors and file previews always keep it',
+      'config.save': 'Save',
+      'config.saved': 'Saved',
+      'config.saving': 'Saving…',
+      'config.failed': 'Save failed: {message}',
       'filters.lastDays': 'Last {days} days',
       'filters.allTime': 'Any time',
       'filters.custom': 'Custom',
@@ -526,6 +554,16 @@ window.__ModuleLoader__.load({
       '.dsh-filter-input--modified{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
       '.dsh-filter-badge{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;background:rgba(74,144,255,.12);color:var(--dsw-alias-brand-primary);font-size:11px;line-height:1}',
       '.dsh-filter-head{display:inline-flex;align-items:center;gap:6px}',
+      '.dsh-cfg-card{display:flex;flex-direction:column;gap:12px;margin:12px 0;padding:14px 16px;border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}',
+      '.dsh-cfg-head{display:flex;flex-direction:column;gap:2px}',
+      '.dsh-cfg-title{font-size:14px;font-weight:600}',
+      '.dsh-cfg-desc{font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-cfg-row{display:flex;align-items:center;justify-content:space-between;gap:16px}',
+      '.dsh-cfg-label{display:flex;flex-direction:column;gap:2px;font-size:13px}',
+      '.dsh-cfg-hint{font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-cfg-actions{display:flex;align-items:center;gap:10px}',
+      '.dsh-cfg-status{font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-cfg-input{height:28px;min-width:118px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
       '.dsh-filter-chips{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}',
       '.dsh-filter-chip{height:24px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}',
       '.dsh-filter-chip--on{border-color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-weight:600}',
@@ -642,6 +680,37 @@ window.__ModuleLoader__.load({
     ].join('\n')
 
     const EMPTY_RESULTS = { groups: [], matches: 0, truncated: false }
+
+    /* Values the Host stores in the plugin row's config; fetched at start and refreshed when the
+       search surfaces mount. The defaults mirror the Host's DEFAULT_OPTIONS. */
+    const pluginSettings = {
+      defaultDays: 14,
+      defaultTurns: 30,
+      backgroundIndex: true,
+      diskCache: true,
+      chatCtrlF: true,
+    }
+
+    function applyPluginSettings(value) {
+      if (value === null || value === undefined || typeof value !== 'object') return
+      const days = Number(value.defaultDays)
+      const turns = Number(value.defaultTurns)
+      if (Number.isFinite(days) && days >= 0) pluginSettings.defaultDays = Math.min(Math.floor(days), 365)
+      if (Number.isFinite(turns) && turns >= 0) pluginSettings.defaultTurns = Math.min(Math.floor(turns), 5000)
+      for (const key of ['backgroundIndex', 'diskCache', 'chatCtrlF']) {
+        if (typeof value[key] === 'boolean') pluginSettings[key] = value[key]
+      }
+    }
+
+    function fetchPluginSettings() {
+      return postGlobal({ action: 'options' }).then(
+        (value) => {
+          if (value !== null && value !== undefined && value.options !== undefined) applyPluginSettings(value.options)
+          return value
+        },
+        () => undefined,
+      )
+    }
 
     /** Turn Host corpus rows (full history) into the panel's group/item shape. */
     function hostPanelResults(value, words) {
@@ -928,13 +997,18 @@ window.__ModuleLoader__.load({
     /** The default window: the last two weeks, the last thirty turns, and it follows today. */
     function defaultFilters() {
       const now = new Date()
-      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13)
+      const days = pluginSettings.defaultDays
+      const turns = pluginSettings.defaultTurns
+      if (!(days > 0)) {
+        return { mode: 'all', days: 14, since: '', until: '', turns, rolling: false, savedOn: '' }
+      }
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1))
       return {
         mode: 'relative',
-        days: 14,
+        days,
         since: localDateValue(start),
         until: localDateValue(now),
-        turns: 30,
+        turns,
         rolling: true,
         savedOn: localDateValue(now),
       }
@@ -2591,6 +2665,7 @@ window.__ModuleLoader__.load({
         }
         if (event.shiftKey) return
         if (typeof event.key !== 'string' || event.key.toLowerCase() !== 'f') return
+        if (pluginSettings.chatCtrlF === false) return
         /* Legacy chat-area alias: Ctrl+F is no longer registered by us, because the host's file
            preview owns it as a fixed action. In plain chat it is still harmless and familiar; when
            the host handled it first (defaultPrevented) or focus is in a preview/editor, we yield. */
@@ -3043,9 +3118,13 @@ window.__ModuleLoader__.load({
 
     // #region Components
 
-    /** Whether the window differs from the default "last 14 days / 30 turns" one. */
+    /** Whether the window differs from the configured default window. */
     function filtersModified(value) {
-      return value.mode !== 'relative' || (value.days || 14) !== 14 || value.turns !== 30
+      const baseDays = pluginSettings.defaultDays
+      const baseTurns = pluginSettings.defaultTurns
+      if (value.turns !== baseTurns) return true
+      if (!(baseDays > 0)) return value.mode !== 'all'
+      return value.mode !== 'relative' || (value.days || 14) !== baseDays
     }
 
     /**
@@ -3222,6 +3301,115 @@ window.__ModuleLoader__.load({
         { className: 'dsh-filters dsh-filters-compact' },
         filterHead(t),
         filterFields(t, value, onChange, true),
+      )
+    }
+
+    /** Plugin-page settings (DSH 0.3.x `plugins.bundle.config` slot): five real preferences. */
+    function PluginConfigCard(props) {
+      const t = props.t
+      const [options, setOptions] = useState(() => ({ ...pluginSettings }))
+      const [status, setStatus] = useState('')
+      useEffect(() => {
+        let alive = true
+        fetchPluginSettings().then(() => {
+          if (alive) setOptions({ ...pluginSettings })
+        })
+        return () => {
+          alive = false
+        }
+      }, [])
+      const update = (patch) => setOptions((previous) => ({ ...previous, ...patch }))
+      const save = () => {
+        setStatus('saving')
+        postGlobal({ action: 'save-options', options }).then(
+          (value) => {
+            if (value !== null && value !== undefined && value.options !== undefined) {
+              applyPluginSettings(value.options)
+              setOptions({ ...value.options })
+            }
+            setStatus('saved')
+          },
+          (error) => {
+            setStatus('failed:' + String((error && error.message) || error))
+          },
+        )
+      }
+      const toggle = (key, label, hint) =>
+        h(
+          'label',
+          { className: 'dsh-cfg-row' },
+          h(
+            'span',
+            { className: 'dsh-cfg-label' },
+            label,
+            h('span', { className: 'dsh-cfg-hint' }, hint),
+          ),
+          h('input', {
+            type: 'checkbox',
+            checked: options[key] === true,
+            onChange: (event) => update({ [key]: event.target.checked }),
+          }),
+        )
+      return h(
+        'div',
+        { className: 'dsh-cfg-card' },
+        h('div', { className: 'dsh-cfg-head' }, h('span', { className: 'dsh-cfg-title' }, t('config.title'))),
+        h(
+          'label',
+          { className: 'dsh-cfg-row' },
+          h('span', { className: 'dsh-cfg-label' }, t('config.defaultDays')),
+          h(
+            'select',
+            {
+              className: 'dsh-cfg-input',
+              value: String(options.defaultDays),
+              onChange: (event) => update({ defaultDays: Number(event.target.value) }),
+            },
+            h('option', { value: '7' }, t('filters.lastDays', { days: 7 })),
+            h('option', { value: '14' }, t('filters.lastDays', { days: 14 })),
+            h('option', { value: '30' }, t('filters.lastDays', { days: 30 })),
+            h('option', { value: '0' }, t('filters.allTime')),
+          ),
+        ),
+        h(
+          'label',
+          { className: 'dsh-cfg-row' },
+          h(
+            'span',
+            { className: 'dsh-cfg-label' },
+            t('config.defaultTurns'),
+            h('span', { className: 'dsh-cfg-hint' }, t('config.turnsHint')),
+          ),
+          h('input', {
+            className: 'dsh-cfg-input',
+            type: 'number',
+            min: 0,
+            step: 1,
+            value: options.defaultTurns === 0 ? '' : String(options.defaultTurns),
+            placeholder: t('filters.unlimited'),
+            onChange: (event) =>
+              update({ defaultTurns: event.target.value === '' ? 0 : Math.max(0, Math.floor(Number(event.target.value) || 0)) }),
+          }),
+        ),
+        toggle('backgroundIndex', t('config.backgroundIndex'), t('config.backgroundIndexHint')),
+        toggle('diskCache', t('config.diskCache'), t('config.diskCacheHint')),
+        toggle('chatCtrlF', t('config.chatCtrlF'), t('config.chatCtrlFHint')),
+        h(
+          'div',
+          { className: 'dsh-cfg-actions' },
+          h(
+            'button',
+            { type: 'button', className: 'dsh-filter-reset', disabled: status === 'saving', onClick: save },
+            t('config.save'),
+          ),
+          status === 'saved'
+            ? h('span', { className: 'dsh-cfg-status' }, t('config.saved'))
+            : status === 'saving'
+              ? h('span', { className: 'dsh-cfg-status' }, t('config.saving'))
+              : status.startsWith('failed:')
+                ? h('span', { className: 'dsh-csearch-error' }, t('config.failed', { message: status.slice(7) }))
+                : null,
+        ),
       )
     }
 
@@ -4975,6 +5163,10 @@ window.__ModuleLoader__.load({
       const t = ctx.locale.bind(NS)
 
       ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'conversation-search: dictionaries')
+      ctx.effect(() => {
+        fetchPluginSettings()
+        return undefined
+      }, 'conversation-search: plugin settings')
       ctx.effect(() => insertStyles(), 'conversation-search: styles')
       ctx.effect(() => installProbe(), 'conversation-search: probe')
       /* A reader scrolling right after a jump takes over: the landing replays stop moving the view. */
@@ -5166,6 +5358,29 @@ window.__ModuleLoader__.load({
           }
         }
       }, 'conversation-search: tab type')
+
+      /* DSH 0.3.x renders these two seats on the plugin/bundle page. The bundle seat gives the
+         package page its settings card; the row seat covers the older per-component entry. */
+      for (const [name, key] of [
+        ['plugins.bundle.config', 'dsh-chat-search'],
+        ['plugins.row.config', 'dsh-chat-search#conversation-search'],
+      ]) {
+        ctx.effect(
+          () =>
+            ctx.slots.inject(name, () =>
+              ctx.slots.register({ name, key, locale: NS }, (props) =>
+                props !== null && props !== undefined && props.view === 'summary'
+                  ? h(
+                      'span',
+                      { className: 'dsh-cfg-desc' },
+                      t('config.defaultDays') + ' · ' + t('config.backgroundIndex'),
+                    )
+                  : h(PluginConfigCard, { ...props, t }),
+              ),
+            ),
+          `conversation-search: ${name}`,
+        )
+      }
     }
 
     return {

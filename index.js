@@ -50,6 +50,37 @@ const RECENT_FILE = 'recent.json'
 const FILTER_FILE = 'filters.json'
 const DEFAULT_FILTER_DAYS = 14
 const DEFAULT_FILTER_TURNS = 30
+/** Defaults for the plugin-page options; a user's row config overrides them. */
+const DEFAULT_OPTIONS = Object.freeze({
+  defaultDays: DEFAULT_FILTER_DAYS,
+  defaultTurns: DEFAULT_FILTER_TURNS,
+  backgroundIndex: true,
+  diskCache: true,
+  chatCtrlF: true,
+})
+
+function readOptionValue(value) {
+  try {
+    return value !== null && value !== undefined && typeof value.get === 'function' ? value.get() : value
+  } catch (error) {
+    return undefined
+  }
+}
+
+/** Turn the row's config into bounded options; anything missing or malformed falls back. */
+function resolveOptions(config) {
+  const source = config !== null && typeof config === 'object' ? config : {}
+  const days = Number(readOptionValue(source.defaultDays))
+  const turns = Number(readOptionValue(source.defaultTurns))
+  const bool = (value, fallback) => (typeof readOptionValue(value) === 'boolean' ? readOptionValue(value) : fallback)
+  return {
+    defaultDays: Number.isFinite(days) && days >= 0 ? Math.min(Math.floor(days), 365) : DEFAULT_OPTIONS.defaultDays,
+    defaultTurns: Number.isFinite(turns) && turns >= 0 ? Math.min(Math.floor(turns), 5000) : DEFAULT_OPTIONS.defaultTurns,
+    backgroundIndex: bool(source.backgroundIndex, DEFAULT_OPTIONS.backgroundIndex),
+    diskCache: bool(source.diskCache, DEFAULT_OPTIONS.diskCache),
+    chatCtrlF: bool(source.chatCtrlF, DEFAULT_OPTIONS.chatCtrlF),
+  }
+}
 /** Anchor budget: enough text to identify the message in the client's loaded window. */
 const ANCHOR_CHARS = 80
 
@@ -75,10 +106,11 @@ export const inject = ['webServer', 'sessionQuery']
  * Register the one route and keep the index in this plugin's own effect scope.
  * @param ctx - Host plugin context carrying the webserver and the session query service.
  */
-export function apply(ctx) {
-  const index = createIndex(ctx)
+export function apply(ctx, config) {
+  const settings = resolveOptions(config)
+  const index = createIndex(ctx, settings)
   const recent = createRecentStore()
-  const filters = createFilterStore()
+  const filters = createFilterStore(settings)
   /** Identical search results, keyed by query/scope/filters/index version. */
   const responseCache = new Map()
   ctx.effect(
@@ -86,14 +118,14 @@ export function apply(ctx) {
       ctx.webServer.register({
         kind: 'prefix',
         path: ROUTE_PATH,
-        handler: (req, res) => handleRequest(ctx, index, recent, filters, responseCache, req, res),
+        handler: (req, res) => handleRequest(ctx, index, recent, filters, responseCache, settings, req, res),
       }),
     'conversation-search: api route',
   )
   /* Keep the corpus warm for the whole process, not just once: the first check happens shortly
      after start-up, then a light timer lets `ensure()` rebuild when its TTL has passed. Searches
      share the same single-flight build, so an early search and the warm-up never duplicate work. */
-  ctx.effect(() => {
+  if (settings.backgroundIndex === true) ctx.effect(() => {
     let stopped = false
     const warm = (quiet) => {
       if (stopped) return
@@ -127,7 +159,7 @@ export function apply(ctx) {
  * @param req - the request face (async-iterable body).
  * @param res - the response face.
  */
-async function handleRequest(ctx, index, recent, filters, responseCache, req, res) {
+async function handleRequest(ctx, index, recent, filters, responseCache, settings, req, res) {
   const connection = ctx.get('connection')
   if (connection !== undefined && typeof connection.requestRejection === 'function') {
     let rejection
@@ -175,6 +207,27 @@ async function handleRequest(ctx, index, recent, filters, responseCache, req, re
       })
       return
     }
+    if (payload.action === 'options') {
+      sendJson(res, 200, { ok: true, value: { options: settings } })
+      return
+    }
+    if (payload.action === 'save-options') {
+      const candidate = payload.options !== null && typeof payload.options === 'object' ? payload.options : {}
+      const next = resolveOptions({ ...settings, ...candidate })
+      const editor = ctx.get('configEditor')
+      const entry = ctx.fiber !== undefined && ctx.fiber !== null ? ctx.fiber.entry : undefined
+      if (editor === undefined || editor === null || typeof editor.edit !== 'function' || entry === undefined) {
+        sendJson(res, 409, { ok: false, error: { code: 'config-unavailable', message: 'this Host cannot save plugin configuration' } })
+        return
+      }
+      try {
+        await editor.edit(entry, (current) => ({ ...(current !== null && typeof current === 'object' ? current : {}), ...next }))
+        sendJson(res, 200, { ok: true, value: { options: next } })
+      } catch (error) {
+        sendJson(res, 400, { ok: false, error: { code: 'config-rejected', message: messageOf(error) } })
+      }
+      return
+    }
     if (payload.action === 'recent') {
       sendJson(res, 200, { ok: true, value: { recent: await recent.read() } })
       return
@@ -186,7 +239,7 @@ async function handleRequest(ctx, index, recent, filters, responseCache, req, re
     }
     const query = typeof payload.query === 'string' ? payload.query : ''
     const scope = typeof payload.scope === 'string' && SCOPES[payload.scope] !== undefined ? payload.scope : 'all'
-    const active = normalizeFilters(payload.filters)
+    const active = normalizeFilters(payload.filters, settings)
     if (query.trim() === '') {
       const value = emptyResult(query, scope, started)
       value.recent = await recent.read()
@@ -493,15 +546,18 @@ function localDate(date) {
  * `rolling` marks a window that was never customised: it follows "today" instead of freezing the
  * day it was saved, so opening the plugin tomorrow still includes tomorrow's sessions.
  */
-function defaultFilters() {
+function defaultFilters(days = DEFAULT_FILTER_DAYS, turns = DEFAULT_FILTER_TURNS) {
   const now = new Date()
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (DEFAULT_FILTER_DAYS - 1))
+  if (!(days > 0)) {
+    return { mode: 'all', days: DEFAULT_FILTER_DAYS, since: '', until: '', turns, rolling: false, savedOn: '' }
+  }
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1))
   return {
     mode: 'relative',
-    days: DEFAULT_FILTER_DAYS,
+    days,
     since: localDate(start),
     until: localDate(now),
-    turns: DEFAULT_FILTER_TURNS,
+    turns,
     rolling: true,
     savedOn: localDate(now),
   }
@@ -566,12 +622,14 @@ function turnCount(value) {
  * recomputed from today on every request, so "last 14 days" cannot silently freeze on the day it
  * was saved. Older clients/files only carry `since`/`until`, which are still accepted.
  */
-function normalizeFilters(input) {
-  if (input === undefined || input === null || typeof input !== 'object') return defaultFilters()
-  const turns = turnCount(input.turns)
+function normalizeFilters(input, base = DEFAULT_OPTIONS) {
+  if (input === undefined || input === null || typeof input !== 'object') {
+    return defaultFilters(base.defaultDays, base.defaultTurns)
+  }
+  const turns = turnCount(input.turns === undefined ? base.defaultTurns : input.turns)
   const today = localDate(new Date())
   const rawDays = typeof input.days === 'number' ? input.days : Number(input.days)
-  const days = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(Math.floor(rawDays), 365) : DEFAULT_FILTER_DAYS
+  const days = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(Math.floor(rawDays), 365) : base.defaultDays || DEFAULT_FILTER_DAYS
   const declared = input.mode === 'relative' || input.mode === 'custom' || input.mode === 'all' ? input.mode : ''
   let since = dateString(input.since)
   let until = dateString(input.until)
@@ -630,7 +688,7 @@ function inWindow(time, since, until) {
 }
 
 /** The saved filter window, written through so the next launch starts from it. */
-function createFilterStore() {
+function createFilterStore(settings = DEFAULT_OPTIONS) {
   let loaded = null
   let loading = null
   let writing = Promise.resolve()
@@ -642,9 +700,9 @@ function createFilterStore() {
     loading = (async () => {
       try {
         const text = await fsPromises.readFile(path.join(dataDir(), FILTER_FILE), 'utf8')
-        loaded = normalizeFilters(JSON.parse(text))
+        loaded = normalizeFilters(JSON.parse(text), settings)
       } catch (error) {
-        loaded = defaultFilters()
+        loaded = defaultFilters(settings.defaultDays, settings.defaultTurns)
       }
       loading = null
       return loaded
@@ -653,7 +711,7 @@ function createFilterStore() {
   }
 
   async function write(input) {
-    const next = normalizeFilters(input)
+    const next = normalizeFilters(input, settings)
     const key = JSON.stringify(next)
     loaded = next
     if (key === lastWritten) return next
@@ -687,7 +745,8 @@ function createFilterStore() {
  * each rebuild, because the persistence layer exposes no cheap revision here. Rebuilds are
  * serialized, so two searches arriving together do one pass.
  */
-function createIndex(ctx) {
+function createIndex(ctx, settings = DEFAULT_OPTIONS) {
+  const persistentCache = settings.diskCache !== false
   const cache = new Map()
   /* Stored logs have no cheap revision, so their parsed entry is reused for a bounded while. */
   const stored = new Map()
@@ -726,8 +785,9 @@ function createIndex(ctx) {
     const next = new Map()
     let budget = MAX_TOTAL_CHARS
     if (force) stored.clear()
-    /* Cheap revision source for persisted Sessions; empty when the log layout is unknown. */
-    const diskSignatures = await scanSessionFiles()
+    /* Cheap revision source for persisted Sessions; empty when the log layout is unknown or the
+       disk cache is switched off. */
+    const diskSignatures = persistentCache ? await scanSessionFiles() : new Map()
     const pendingWrites = []
     cacheHits = 0
     cacheCandidates = 0
@@ -757,7 +817,7 @@ function createIndex(ctx) {
                   diskSignatures.get('session-' + id) ||
                   diskSignatures.get(id.replace(/^session-/, ''))
                 : undefined
-            if (diskSignature !== undefined && !force) {
+            if (persistentCache && diskSignature !== undefined && !force) {
               cacheCandidates += 1
               const cachedEntry = await readCachedEntry(id, diskSignature)
               if (cachedEntry !== null) {
@@ -769,7 +829,7 @@ function createIndex(ctx) {
             const entry = parseSession(id, record.header, log, signature)
             if (events === undefined) {
               stored.set(id, { entry, at: Date.now() })
-              if (diskSignature !== undefined) pendingWrites.push({ id, diskSignature, entry })
+              if (persistentCache && diskSignature !== undefined) pendingWrites.push({ id, diskSignature, entry })
             }
             return entry
           } catch (error) {
@@ -788,22 +848,24 @@ function createIndex(ctx) {
     }
 
     for (const item of pendingWrites) await writeCachedEntry(item.id, item.diskSignature, item.entry)
-    if (diskSignatures.size > 0) await pruneCache(next)
+    if (persistentCache && diskSignatures.size > 0) await pruneCache(next)
 
     if (quiet !== true) progress = { active: false, done: progress.total, total: progress.total }
     cache.clear()
     for (const [id, entry] of next) cache.set(id, entry)
     builtAt = Date.now()
     buildMs = builtAt - buildStarted
-    buildId = (await readBuildId()) + 1
-    await writeBuildId(buildId, cache.size, MAX_TOTAL_CHARS - budget, {
-      live: liveCount,
-      stored: storedCount,
-      hits: cacheHits,
-      candidates: cacheCandidates,
-      disk: diskSignatures.size,
-      root: SESSIONS_ROOT,
-    })
+    buildId = persistentCache ? (await readBuildId()) + 1 : buildId + 1
+    if (persistentCache) {
+      await writeBuildId(buildId, cache.size, MAX_TOTAL_CHARS - budget, {
+        live: liveCount,
+        stored: storedCount,
+        hits: cacheHits,
+        candidates: cacheCandidates,
+        disk: diskSignatures.size,
+        root: SESSIONS_ROOT,
+      })
+    }
     return cache
   }
 
