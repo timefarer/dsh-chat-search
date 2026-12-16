@@ -2380,14 +2380,16 @@ window.__ModuleLoader__.load({
     /**
      * Bind the two search entries.
      *
-     * The registry validates a command's defaults for every runtime before it stores anything, and
-     * the Web runtime only admits a short allow-list — `primary+KeyF` is not on it, so a web default
-     * refused the whole command (desktop included). Both commands therefore declare desktop keys
-     * only, and the page keeps its own listener for the Web.
+     * DSH 0.3.0 registers the file preview's own find action as a FIXED Ctrl/Cmd+F command while
+     * the preview feature is enabled. A fixed action cannot be assigned to an editable command,
+     * and an editable binding that overlaps it cannot execute. The panel therefore defaults to
+     * Ctrl/Cmd+Alt+K (with Ctrl+Alt+J/E fallbacks when those are taken) and no longer competes for
+     * Ctrl+F. A page-level listener still treats Ctrl+F in a plain chat area as "search this
+     * conversation", but yields to any host handler and never fires inside an editor, terminal or
+     * file preview, where Ctrl+F belongs to the host.
      *
-     *   Ctrl/Cmd+F        in-conversation panel
-     *   Ctrl/Cmd+Alt+Q    global search page (Alt instead of Shift: Ctrl+Shift+F is the IME's
-     *                     simplified/traditional toggle and never reaches the page)
+     *   Ctrl/Cmd+Alt+K    in-conversation panel (candidates: K → J → E)
+     *   Ctrl/Cmd+Alt+Q    global search page
      */
     function registerFindShortcut(ctx, t, open) {
       const shortcuts = ctx.get('shortcuts')
@@ -2409,15 +2411,26 @@ window.__ModuleLoader__.load({
         ]
         for (const command of commands) {
           const isGlobal = command.id.endsWith('.global')
-          const preferred = isGlobal ? GLOBAL_CANDIDATES[0] : { code: 'KeyF', modifiers: ['primary'] }
           /* Conflicts with our own command are not conflicts: the plugin can apply twice (desktop
              reload, HMR), and the second apply would otherwise "discover" itself as the owner and
              move the shortcut to another key. */
           const ours = (id) => id === command.id || id.startsWith('conversation-search.')
-          /* Both commands must register even when their preferred combo is taken: registering the
-             command with no default keeps it visible in Settings, and the page listener still
-             handles the preferred key. */
-          const foreign = bindingConflicts(shortcuts, preferred).filter((id) => !ours(id))
+          /* The global page deliberately yields its own key (and says so); the panel picks the first
+             candidate the registry reports as free. */
+          const candidates = isGlobal ? [GLOBAL_CANDIDATES[0]] : FIND_CANDIDATES
+          let preferred = candidates[0]
+          let foreign = []
+          for (const candidate of candidates) {
+            preferred = candidate
+            foreign = bindingConflicts(shortcuts, candidate).filter((id) => !ours(id))
+            if (foreign.length === 0) break
+          }
+          if (!isGlobal) {
+            findBinding = foreign.length === 0 ? preferred : null
+            if (findBinding === null) {
+              console.warn('[conversation-search] every preferred find shortcut is taken; leaving the command unbound')
+            }
+          }
           const defaults =
             foreign.length === 0
               ? Object.fromEntries(
@@ -2499,6 +2512,9 @@ window.__ModuleLoader__.load({
     /** The combo the registry accepted for the global page; the page-level fallback follows it. */
     let globalBinding = { code: 'KeyQ', modifiers: ['primary', 'alt'] }
 
+    /** The panel's accepted Alt combo, used only by the page-level listener; null means yield. */
+    let findBinding = null
+
     /* The preferred default comes first. The rest are only a last resort, used when even an unbound
        registration is refused; the plugin prefers to yield the key (and say so) over moving itself. */
     const GLOBAL_CANDIDATES = [
@@ -2506,6 +2522,14 @@ window.__ModuleLoader__.load({
       { code: 'Digit1', modifiers: ['primary', 'alt'] },
       { code: 'KeyK', modifiers: ['primary', 'alt'] },
       { code: 'KeyJ', modifiers: ['primary', 'alt'] },
+    ]
+
+    /* Ctrl+F cannot be the registered default any more: DSH's file preview owns it as a fixed
+       action while enabled. Alt combos are outside the host's set and IME's Ctrl+Shift toggles. */
+    const FIND_CANDIDATES = [
+      { code: 'KeyK', modifiers: ['primary', 'alt'] },
+      { code: 'KeyJ', modifiers: ['primary', 'alt'] },
+      { code: 'KeyE', modifiers: ['primary', 'alt'] },
     ]
 
     /** Which commands already own a combo, according to the registry. */
@@ -2539,39 +2563,38 @@ window.__ModuleLoader__.load({
     }
 
     /** Page-level bindings: Ctrl/Cmd+F opens the panel, Ctrl/Cmd+Alt+Q the global page. */
-    function registerDomFindShortcut(open, openGlobal) {      if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return () => {}
+    function registerDomFindShortcut(open, openGlobal) {
+      if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return () => {}
+      /* Editors, terminals and both file-preview surfaces use Ctrl+F for their own find. Our
+         listener must never fire there: the host's fixed action owns the key whenever it handles
+         the event first, and this selector makes the rest deterministic too. */
+      const BLOCKED = '.cm-editor, .xterm, .xterm-helper-textarea, [data-code-preview], [data-document-preview]'
+      const isBlocked = (target) =>
+        target !== null && target !== undefined && typeof target.closest === 'function' && target.closest(BLOCKED) !== null
+      const keyForCode = { KeyQ: 'q', KeyK: 'k', KeyJ: 'j', KeyE: 'e', Digit1: '1' }
       const handler = (event) => {
         if (event.defaultPrevented) return
         if (!(event.ctrlKey || event.metaKey)) return
+        const code = typeof event.code === 'string' && event.code !== '' ? event.code : ''
+        const key = typeof event.key === 'string' ? event.key.toLowerCase() : ''
+        const matches = (binding) =>
+          binding !== null && (code === binding.code || (code === '' && key === (keyForCode[binding.code] || '')))
         if (event.altKey) {
-          /* Alt is reserved for the global page; Shift stays untouched because many IMEs take
-             Ctrl+Shift+F (and Ctrl+Shift+letter generally) before the page sees it. The code follows
-             whichever combo the registry accepted (the default may have been taken). */
-          const code = typeof event.code === 'string' && event.code !== '' ? event.code : ''
-          const key = typeof event.key === 'string' ? event.key.toLowerCase() : ''
-          const keyForCode = { KeyQ: 'q', KeyK: 'k', KeyJ: 'j', Digit1: '1' }
-          const matches = code === globalBinding.code || (code === '' && key === (keyForCode[globalBinding.code] || ''))
-          if (!matches) return
-          const target = event.target
-          const inEditor =
-            target !== null &&
-            target !== undefined &&
-            typeof target.closest === 'function' &&
-            target.closest('.cm-editor, .xterm, .xterm-helper-textarea') !== null
-          if (inEditor) return
+          /* Alt is reserved for the two global combos; Shift stays untouched because many IMEs take
+             Ctrl+Shift+F (and Ctrl+Shift+letter generally) before the page sees it. */
+          if (!matches(globalBinding) && !matches(findBinding)) return
+          if (isBlocked(event.target)) return
           event.preventDefault()
-          openGlobal()
+          if (matches(globalBinding)) openGlobal()
+          else open()
           return
         }
         if (event.shiftKey) return
         if (typeof event.key !== 'string' || event.key.toLowerCase() !== 'f') return
-        const target = event.target
-        const inEditor =
-          target !== null &&
-          target !== undefined &&
-          typeof target.closest === 'function' &&
-          target.closest('.cm-editor, .xterm, .xterm-helper-textarea') !== null
-        if (inEditor) return
+        /* Legacy chat-area alias: Ctrl+F is no longer registered by us, because the host's file
+           preview owns it as a fixed action. In plain chat it is still harmless and familiar; when
+           the host handled it first (defaultPrevented) or focus is in a preview/editor, we yield. */
+        if (isBlocked(event.target)) return
         event.preventDefault()
         open()
       }
@@ -3182,19 +3205,14 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         { className: 'dsh-filters' },
-        filterHead(t, value),
+        filterHead(t),
         filterFields(t, value, onChange, false),
       )
     }
 
-    /** Title plus the "已自定义" badge, so the badge sits beside 筛选 instead of above the fields. */
-    function filterHead(t, value) {
-      return h(
-        'span',
-        { className: 'dsh-filter-head' },
-        h('span', { className: 'dsh-filter-title' }, t('filters.label')),
-        filtersModified(value) ? h('span', { className: 'dsh-filter-badge' }, t('filters.modified')) : null,
-      )
+    /** Title only: the old "已自定义" badge was noise (it also appeared for the 7/30-day presets). */
+    function filterHead(t) {
+      return h('span', { className: 'dsh-filter-head' }, h('span', { className: 'dsh-filter-title' }, t('filters.label')))
     }
 
     /** The panel's bar: the editable fields themselves, with no extra summary line above them. */
@@ -3202,7 +3220,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         { className: 'dsh-filters dsh-filters-compact' },
-        filterHead(t, value),
+        filterHead(t),
         filterFields(t, value, onChange, true),
       )
     }
@@ -3921,6 +3939,7 @@ window.__ModuleLoader__.load({
       }), [])
       const abortRef = useRef(null)
       const inputRef = useRef(null)
+      const pageRef = useRef(null)
       const bodyRef = useRef(null)
       const forceRefresh = useRef(false)
       const lastQuery = useRef(query)
@@ -4098,10 +4117,41 @@ window.__ModuleLoader__.load({
         if (moveRowFocus(event.currentTarget, event.key === 'ArrowDown' ? 1 : -1)) event.preventDefault()
       }, [])
 
-      /* A search page opens ready to type. */
+      /* A search page opens ready to type. The slot may mount this page while it is still hidden,
+         so also focus whenever the page becomes visible again (kept-alive main panels). */
       useEffect(() => {
         const input = inputRef.current
-        if (input !== null && typeof input.focus === 'function') input.focus()
+        if (input === null || typeof input.focus !== 'function') return undefined
+        const focus = () => {
+          try {
+            input.focus()
+          } catch (error) {
+            /* A detached input needs no focus. */
+          }
+        }
+        if (typeof IntersectionObserver !== 'function' || pageRef.current === null) {
+          focus()
+          return undefined
+        }
+        let visible = false
+        const observer = new IntersectionObserver(
+          (entries) => {
+            const entry = entries[0]
+            if (entry === undefined) return
+            if (entry.isIntersecting) {
+              if (!visible) {
+                visible = true
+                if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focus)
+                else setTimeout(focus, 0)
+              }
+            } else {
+              visible = false
+            }
+          },
+          { threshold: 0.01 },
+        )
+        observer.observe(pageRef.current)
+        return () => observer.disconnect()
       }, [])
 
       /* Warm the Host index in the background, so the first query is not the one paying for it. */
@@ -4600,7 +4650,7 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { className: 'dsh-cg-page' },
+        { className: 'dsh-cg-page', ref: pageRef },
         readyNotice === null
           ? null
           : h('div', { className: 'dsh-cg-toast', role: 'status', 'aria-live': 'polite' }, readyNotice),
