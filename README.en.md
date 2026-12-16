@@ -23,8 +23,8 @@ the plugin page or set to unlimited.
   session.
 
 Both shortcuts can be changed under Settings → General → Shortcuts. `Ctrl/Cmd+F` is no longer taken by
-default: it still opens conversation search in a plain chat area, but yields to the Host inside editors
-and file previews.
+default: file previews permanently use it, but outside files and editors it still opens
+conversation search.
 
 ## Screenshots
 
@@ -94,7 +94,7 @@ Open `Plugins → Session search`:
 | Default turns per session | 30 | Only the latest N turns of each session; 0 means unlimited |
 | Background index | On | Warms up ~1.5 s after launch, then checks every 15 s and refreshes in the background when older than 30 s. Off = build on search only |
 | Disk cache | On | Caches parsed sessions on disk so a restart re-reads only changed sessions. Off = neither read nor write it |
-| Ctrl/Cmd+F in chat | On | Ctrl/Cmd+F also opens search in chat; inside files it still finds in the file |
+| Ctrl/Cmd+F shortcut | On | File previews permanently use Ctrl/Cmd+F; outside files and editors it still opens search |
 
 Shortcuts themselves are not duplicated here: manage them in Settings → General → Shortcuts, where
 conflicts are reported and keys can be rebound.
