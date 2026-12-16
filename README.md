@@ -24,11 +24,11 @@
 
 **全局搜索：一次搜全部会话。** 输入关键词即可；结果按「会话 → 问题 → 段落」展开，命中词高亮。
 
-![全局搜索示例：搜索“退款流程”，结果按会话、问题、段落展开](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/preview-global.zh.svg)
+![全局搜索示例：搜索“会话搜索”，结果按会话、问题、段落展开](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/shot-global.zh.png)
 
 **会话内搜索：在当前对话里搜。** 右侧栏按轮次分组，显示提问、回复、段落和命中次数。
 
-![会话搜索示例：当前对话中的命中结果](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/preview-panel.zh.svg)
+![会话搜索示例：当前对话中的命中结果](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/shot-panel.zh.png)
 
 > 图中对话和文件均为示例数据，不含真实会话内容。
 
@@ -78,7 +78,7 @@ dsh plugin add link:<本目录路径>
 | 默认每个会话轮次 | 30 | 每个会话只看最近 N 轮；0 表示不限 |
 | 后台索引 | 开 | 启动约 1.5 秒后预热，之后每 15 秒检查、过期自动刷新；关掉后只在搜索时建立 |
 | 磁盘缓存 | 开 | 解析结果缓存到磁盘，重启后只重读改动过的会话；关掉后不读也不写缓存 |
-| Ctrl/Cmd+F 快捷搜索 | 开 | 文件预览固定占用 Ctrl/Cmd+F；在文件或编辑器之外，按它仍会打开会话搜索 |
+| 会话搜索快捷键兼容 | 开 | 文档编辑区固定占用 Ctrl/Cmd+F；在文件或编辑器之外，按它仍会打开会话搜索 |
 
 快捷键本身不在这里重复配置——统一在 `设置 → 通用设置 → 快捷键` 管理，那里会提示冲突并可改键。
 
