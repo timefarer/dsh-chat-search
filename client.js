@@ -235,6 +235,7 @@ window.__ModuleLoader__.load({
       'command.global': '全局搜索（所有会话）',
       'filters.label': '筛选',
       'config.title': '搜索设置',
+      'config.description': '按你的使用习惯调整，保存后生效；快捷键在「设置 → 通用设置 → 快捷键」里管理。',
       'config.defaultDays': '默认时间范围',
       'config.defaultTurns': '默认每个会话轮次',
       'config.turnsHint': '0 表示不限',
@@ -371,6 +372,7 @@ window.__ModuleLoader__.load({
       'command.global': 'Global search (all sessions)',
       'filters.label': 'Filter',
       'config.title': 'Search settings',
+      'config.description': 'Tune these to your habits; changes apply after saving. Shortcuts live under Settings → General → Shortcuts.',
       'config.defaultDays': 'Default time range',
       'config.defaultTurns': 'Default turns per session',
       'config.turnsHint': '0 means unlimited',
@@ -554,16 +556,26 @@ window.__ModuleLoader__.load({
       '.dsh-filter-input--modified{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
       '.dsh-filter-badge{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;background:rgba(74,144,255,.12);color:var(--dsw-alias-brand-primary);font-size:11px;line-height:1}',
       '.dsh-filter-head{display:inline-flex;align-items:center;gap:6px}',
-      '.dsh-cfg-card{display:flex;flex-direction:column;gap:12px;margin:12px 0;padding:14px 16px;border:.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}',
-      '.dsh-cfg-head{display:flex;flex-direction:column;gap:2px}',
-      '.dsh-cfg-title{font-size:14px;font-weight:600}',
-      '.dsh-cfg-desc{font-size:12px;color:var(--dsw-alias-label-secondary)}',
-      '.dsh-cfg-row{display:flex;align-items:center;justify-content:space-between;gap:16px}',
-      '.dsh-cfg-label{display:flex;flex-direction:column;gap:2px;font-size:13px}',
-      '.dsh-cfg-hint{font-size:12px;color:var(--dsw-alias-label-secondary)}',
-      '.dsh-cfg-actions{display:flex;align-items:center;gap:10px}',
+      '.dsh-cfg-card{display:flex;flex-direction:column;gap:14px;margin:12px 0;padding:16px 18px;border:.5px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1)}',
+      '.dsh-cfg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}',
+      '.dsh-cfg-headtext{display:flex;flex-direction:column;gap:3px;min-width:0}',
+      '.dsh-cfg-title{font-size:15px;font-weight:600;line-height:1.35}',
+      '.dsh-cfg-desc{font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-cfg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 28px;align-items:start}',
+      '.dsh-cfg-col{display:flex;flex-direction:column;gap:10px;min-width:0}',
+      '.dsh-cfg-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:40px}',
+      '.dsh-cfg-label{display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.35;min-width:0}',
+      '.dsh-cfg-hint{font-size:11px;line-height:1.4;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-cfg-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto}',
       '.dsh-cfg-status{font-size:12px;color:var(--dsw-alias-label-secondary)}',
-      '.dsh-cfg-input{height:28px;min-width:118px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
+      '.dsh-cfg-input{height:30px;min-width:114px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
+      '.dsh-cfg-number{width:76px;min-width:0;text-align:right}',
+      '.dsh-cfg-save{height:28px;padding:0 12px;border:0;border-radius:8px;background:var(--dsw-alias-brand-primary,#3b82f6);color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer}',
+      '.dsh-cfg-save:disabled{opacity:.55;cursor:default}',
+      '.dsh-cfg-switch{position:relative;flex:0 0 auto;width:36px;height:20px;padding:0;border:0;border-radius:999px;background:var(--dsw-alias-bg-layer-4,#d6dae1);cursor:pointer;transition:background .16s ease}',
+      '.dsh-cfg-switch--on{background:var(--dsw-alias-brand-primary,#3b82f6)}',
+      '.dsh-cfg-switch-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18);transition:transform .16s ease}',
+      '.dsh-cfg-switch--on .dsh-cfg-switch-knob{transform:translateX(16px)}',
       '.dsh-filter-chips{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}',
       '.dsh-filter-chip{height:24px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}',
       '.dsh-filter-chip--on{border-color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-weight:600}',
@@ -3336,79 +3348,104 @@ window.__ModuleLoader__.load({
       }
       const toggle = (key, label, hint) =>
         h(
-          'label',
+          'div',
           { className: 'dsh-cfg-row' },
+          h('span', { className: 'dsh-cfg-label' }, label, h('span', { className: 'dsh-cfg-hint' }, hint)),
           h(
-            'span',
-            { className: 'dsh-cfg-label' },
-            label,
-            h('span', { className: 'dsh-cfg-hint' }, hint),
+            'button',
+            {
+              type: 'button',
+              role: 'switch',
+              'aria-checked': options[key] === true,
+              'aria-label': label,
+              className: options[key] === true ? 'dsh-cfg-switch dsh-cfg-switch--on' : 'dsh-cfg-switch',
+              onClick: () => update({ [key]: options[key] !== true }),
+            },
+            h('span', { className: 'dsh-cfg-switch-knob' }),
           ),
-          h('input', {
-            type: 'checkbox',
-            checked: options[key] === true,
-            onChange: (event) => update({ [key]: event.target.checked }),
-          }),
         )
+      const statusNode =
+        status === 'saved'
+          ? h('span', { className: 'dsh-cfg-status' }, t('config.saved'))
+          : status === 'saving'
+            ? h('span', { className: 'dsh-cfg-status' }, t('config.saving'))
+            : status.startsWith('failed:')
+              ? h('span', { className: 'dsh-csearch-error' }, t('config.failed', { message: status.slice(7) }))
+              : null
       return h(
         'div',
         { className: 'dsh-cfg-card' },
-        h('div', { className: 'dsh-cfg-head' }, h('span', { className: 'dsh-cfg-title' }, t('config.title'))),
-        h(
-          'label',
-          { className: 'dsh-cfg-row' },
-          h('span', { className: 'dsh-cfg-label' }, t('config.defaultDays')),
-          h(
-            'select',
-            {
-              className: 'dsh-cfg-input',
-              value: String(options.defaultDays),
-              onChange: (event) => update({ defaultDays: Number(event.target.value) }),
-            },
-            h('option', { value: '7' }, t('filters.lastDays', { days: 7 })),
-            h('option', { value: '14' }, t('filters.lastDays', { days: 14 })),
-            h('option', { value: '30' }, t('filters.lastDays', { days: 30 })),
-            h('option', { value: '0' }, t('filters.allTime')),
-          ),
-        ),
-        h(
-          'label',
-          { className: 'dsh-cfg-row' },
-          h(
-            'span',
-            { className: 'dsh-cfg-label' },
-            t('config.defaultTurns'),
-            h('span', { className: 'dsh-cfg-hint' }, t('config.turnsHint')),
-          ),
-          h('input', {
-            className: 'dsh-cfg-input',
-            type: 'number',
-            min: 0,
-            step: 1,
-            value: options.defaultTurns === 0 ? '' : String(options.defaultTurns),
-            placeholder: t('filters.unlimited'),
-            onChange: (event) =>
-              update({ defaultTurns: event.target.value === '' ? 0 : Math.max(0, Math.floor(Number(event.target.value) || 0)) }),
-          }),
-        ),
-        toggle('backgroundIndex', t('config.backgroundIndex'), t('config.backgroundIndexHint')),
-        toggle('diskCache', t('config.diskCache'), t('config.diskCacheHint')),
-        toggle('chatCtrlF', t('config.chatCtrlF'), t('config.chatCtrlFHint')),
         h(
           'div',
-          { className: 'dsh-cfg-actions' },
+          { className: 'dsh-cfg-head' },
           h(
-            'button',
-            { type: 'button', className: 'dsh-filter-reset', disabled: status === 'saving', onClick: save },
-            t('config.save'),
+            'div',
+            { className: 'dsh-cfg-headtext' },
+            h('span', { className: 'dsh-cfg-title' }, t('config.title')),
+            h('span', { className: 'dsh-cfg-desc' }, t('config.description')),
           ),
-          status === 'saved'
-            ? h('span', { className: 'dsh-cfg-status' }, t('config.saved'))
-            : status === 'saving'
-              ? h('span', { className: 'dsh-cfg-status' }, t('config.saving'))
-              : status.startsWith('failed:')
-                ? h('span', { className: 'dsh-csearch-error' }, t('config.failed', { message: status.slice(7) }))
-                : null,
+          h(
+            'div',
+            { className: 'dsh-cfg-actions' },
+            statusNode,
+            h(
+              'button',
+              { type: 'button', className: 'dsh-cfg-save', disabled: status === 'saving', onClick: save },
+              t('config.save'),
+            ),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'dsh-cfg-grid' },
+          h(
+            'div',
+            { className: 'dsh-cfg-col' },
+            h(
+              'label',
+              { className: 'dsh-cfg-row' },
+              h('span', { className: 'dsh-cfg-label' }, t('config.defaultDays')),
+              h(
+                'select',
+                {
+                  className: 'dsh-cfg-input',
+                  value: String(options.defaultDays),
+                  onChange: (event) => update({ defaultDays: Number(event.target.value) }),
+                },
+                h('option', { value: '7' }, t('filters.lastDays', { days: 7 })),
+                h('option', { value: '14' }, t('filters.lastDays', { days: 14 })),
+                h('option', { value: '30' }, t('filters.lastDays', { days: 30 })),
+                h('option', { value: '0' }, t('filters.allTime')),
+              ),
+            ),
+            h(
+              'label',
+              { className: 'dsh-cfg-row' },
+              h(
+                'span',
+                { className: 'dsh-cfg-label' },
+                t('config.defaultTurns'),
+                h('span', { className: 'dsh-cfg-hint' }, t('config.turnsHint')),
+              ),
+              h('input', {
+                className: 'dsh-cfg-input dsh-cfg-number',
+                type: 'number',
+                min: 0,
+                step: 1,
+                value: options.defaultTurns === 0 ? '' : String(options.defaultTurns),
+                placeholder: t('filters.unlimited'),
+                onChange: (event) =>
+                  update({ defaultTurns: event.target.value === '' ? 0 : Math.max(0, Math.floor(Number(event.target.value) || 0)) }),
+              }),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'dsh-cfg-col' },
+            toggle('backgroundIndex', t('config.backgroundIndex'), t('config.backgroundIndexHint')),
+            toggle('diskCache', t('config.diskCache'), t('config.diskCacheHint')),
+            toggle('chatCtrlF', t('config.chatCtrlF'), t('config.chatCtrlFHint')),
+          ),
         ),
       )
     }
@@ -4306,20 +4343,32 @@ window.__ModuleLoader__.load({
       }, [])
 
       /* A search page opens ready to type. The slot may mount this page while it is still hidden,
-         so also focus whenever the page becomes visible again (kept-alive main panels). */
+         and the click that revealed it can steal focus a moment later, so retry after it settles. */
       useEffect(() => {
         const input = inputRef.current
         if (input === null || typeof input.focus !== 'function') return undefined
+        const timers = []
         const focus = () => {
+          if (typeof document !== 'undefined' && document.activeElement === input) return
+          const active = typeof document !== 'undefined' ? document.activeElement : null
+          const editing =
+            active !== null &&
+            active !== undefined &&
+            (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable === true)
+          if (editing) return
           try {
             input.focus()
           } catch (error) {
             /* A detached input needs no focus. */
           }
         }
-        if (typeof IntersectionObserver !== 'function' || pageRef.current === null) {
+        const schedule = () => {
           focus()
-          return undefined
+          timers.push(setTimeout(focus, 80), setTimeout(focus, 260))
+        }
+        if (typeof IntersectionObserver !== 'function' || pageRef.current === null) {
+          schedule()
+          return () => timers.forEach((timer) => clearTimeout(timer))
         }
         let visible = false
         const observer = new IntersectionObserver(
@@ -4329,8 +4378,7 @@ window.__ModuleLoader__.load({
             if (entry.isIntersecting) {
               if (!visible) {
                 visible = true
-                if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focus)
-                else setTimeout(focus, 0)
+                schedule()
               }
             } else {
               visible = false
@@ -4339,7 +4387,10 @@ window.__ModuleLoader__.load({
           { threshold: 0.01 },
         )
         observer.observe(pageRef.current)
-        return () => observer.disconnect()
+        return () => {
+          observer.disconnect()
+          timers.forEach((timer) => clearTimeout(timer))
+        }
       }, [])
 
       /* Warm the Host index in the background, so the first query is not the one paying for it. */
@@ -4872,7 +4923,6 @@ window.__ModuleLoader__.load({
                 spellCheck: false,
                 autoComplete: 'off',
                 'aria-label': t('global.placeholder'),
-                disabled: refreshingNow,
                 onChange,
                 onKeyDown,
               }),
