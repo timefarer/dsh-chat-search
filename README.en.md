@@ -31,12 +31,12 @@ and file previews.
 **Global search — every session at once.** Type a keyword; results group by session → question →
 paragraph with the matched words highlighted.
 
-![Global search example: searching for “refund flow” with results grouped by session, question and paragraph](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/example-global.en.png)
+![Global search example: searching for “refund flow” with results grouped by session, question and paragraph](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/preview-global.en.svg)
 
 **In-conversation search — just the open chat.** The sidebar groups hits by turn and shows the question,
 reply, paragraph and hit count.
 
-![Conversation search example: matches in the open conversation](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/example-panel.en.png)
+![Conversation search example: matches in the open conversation](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/preview-panel.en.svg)
 
 > The conversations and files in these images are fictional example data.
 
@@ -94,7 +94,7 @@ Open `Plugins → Session search`:
 | Default turns per session | 30 | Only the latest N turns of each session; 0 means unlimited |
 | Background index | On | Warms up ~1.5 s after launch, then checks every 15 s and refreshes in the background when older than 30 s. Off = build on search only |
 | Disk cache | On | Caches parsed sessions on disk so a restart re-reads only changed sessions. Off = neither read nor write it |
-| Ctrl/Cmd+F in chat | On | In a plain chat area Ctrl/Cmd+F opens conversation search; editors and file previews always keep it |
+| Ctrl/Cmd+F in chat | On | Ctrl/Cmd+F also opens search in chat; inside files it still finds in the file |
 
 Shortcuts themselves are not duplicated here: manage them in Settings → General → Shortcuts, where
 conflicts are reported and keys can be rebound.

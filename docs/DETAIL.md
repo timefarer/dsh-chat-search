@@ -1,4 +1,4 @@
-![Global search example: searching for “refund flow” with results grouped by session, question and paragraph and the matched words highlighted](example-global.en.png)
+![Global search example: searching for “refund flow” with results grouped by session, question and paragraph and the matched words highlighted](preview-global.en.svg)
 
 **Search your conversation history — every session or just the open one. Paragraphs, questions and file names all match; click a result to open the session and land on the highlighted words.**
 
@@ -9,6 +9,6 @@
 5. **Jumps stay reliable** — history not loaded in the UI is fetched on demand; one click sends at most 3 Host requests, reports a failure and stops instead of retrying forever.
 6. **Quiet background upkeep** — the index warms up about 1.5 s after launch, then a light check every 15 s refreshes it in the background once it is older than 30 s. Background refreshes are silent: no progress bar, no interruption. The disk cache means a restart re-reads only changed sessions.
 
-![In-conversation search example: the open conversation in the centre, with the right sidebar listing matching questions and reply paragraphs by turn](example-panel.en.png)
+![In-conversation search example: the open conversation in the centre, with the right sidebar listing matching questions and reply paragraphs by turn](preview-panel.en.svg)
 
 **Where to open it**: the magnifier in the conversation header or `Ctrl/Cmd+Alt+K` opens conversation search; “Global search” in the left rail or `Ctrl/Cmd+Alt+Q` searches every session. Shortcuts can be changed under Settings → General → Shortcuts. The plugin page adjusts the default time range, default turns, background index, disk cache, and whether `Ctrl/Cmd+F` stays available in a plain chat area. Inside file previews and editors, `Ctrl/Cmd+F` always belongs to the Host — it finds within the file.
