@@ -4,7 +4,7 @@
 
 - **后台索引常驻**：DSH 启动约 1.5 秒后先预热一次；之后每 15 秒做一次轻量检查，索引超过 30 秒就在后台自动刷新。第一次打开搜索通常已就绪。搜索与后台刷新共用同一次构建，不会重复计算；新消息会立即参与搜索，不用等后台那一轮。
 - **后台刷新不再打扰**：自动刷新时不显示进度、不切换页面；只有冷启动（缓存为空）和手动刷新才显示进度。磁盘缓存照常生效，只重读有变化的会话。
-- **Ctrl/Cmd+F 场景兼容**：默认快捷键改为 `Ctrl/Cmd+Alt+K`（被占用时依次尝试 J、E），不再与「新版文件预览」的固定快捷键冲突。插件页可开启「Ctrl/Cmd+F 场景兼容」：开启后，会话内 `Ctrl/Cmd+F` 按区域分工——文本/代码预览区查找文件内容，聊天等区域仍打开会话搜索。
+- **Ctrl/Cmd+F 场景兼容**：默认快捷键改为 `Ctrl/Cmd+Alt+K`（被占用时依次尝试 J、E），不再与「新版文件预览」的固定快捷键冲突。插件页可开启「Ctrl/Cmd+F 场景兼容」：开启后，`Ctrl/Cmd+F` 按焦点分工——焦点在代码/纯文本预览内时查找文件内容，在聊天等区域时打开会话搜索；其他插件占用的场景不受此开关控制。
 - **插件页直接配置**：默认时间范围、默认每会话轮次、后台索引、磁盘缓存、Ctrl/Cmd+F 场景兼容。时间范围使用自绘下拉菜单（与触发按钮留有间隔、圆角、带选中勾选）。
 - **跳转等待有提示**：点全局搜索结果后顶部显示「正在打开会话并定位…」；点会话搜索面板中的结果时显示「正在定位并跳转…」，直到跳转完成；会话搜索面板中等待历史加载时，之前隐藏的加载横幅也会显示出来。
 - 修复筛选栏在「最近 7 天」等预设下误显示「已自定义」标签的问题。
@@ -13,7 +13,7 @@
 
 - **Always-on background index**: about 1.5 seconds after DSH starts, the index warms up once; a light check every 15 seconds then refreshes it in the background once it is older than 30 seconds, so the first search is usually ready. Searches share the same build with a background refresh instead of doing the work twice, and new messages are searchable immediately without waiting for the background pass.
 - **Quiet background refreshes**: automatic refreshes show no progress and never swap the page; only a cold start (empty cache) or a manual refresh shows progress. The disk cache still re-reads only changed sessions.
-- **Ctrl/Cmd+F scope compatibility**: the default shortcut is now `Ctrl/Cmd+Alt+K` (falling back to J, then E when taken), so it no longer clashes with the fixed shortcut of DSH's new file preview. The plugin page can turn on “Ctrl/Cmd+F scope compatibility”: inside a conversation, Ctrl/Cmd+F works by area — text/code previews find within the file, while chat and other areas still open conversation search.
+- **Ctrl/Cmd+F scope compatibility**: the default shortcut is now `Ctrl/Cmd+Alt+K` (falling back to J, then E when taken), so it no longer clashes with the fixed shortcut of DSH's new file preview. The plugin page can turn on “Ctrl/Cmd+F scope compatibility”: Ctrl/Cmd+F follows focus — inside a code/plain-text preview it finds in the file, while chat and other areas open conversation search; a shortcut already taken by another plugin is not affected by this switch.
 - **Settings directly on the plugin page**: default time range, default turns per session, background index, disk cache, and Ctrl/Cmd+F scope compatibility. The time range uses a custom dropdown with a gap under the trigger, rounded corners and a check mark on the selected option.
 - **Visible wait feedback for jumps**: clicking a Global search result shows “Opening the session and locating…” at the top; clicking a session-search result shows “Locating and jumping…” until the jump finishes. The loading banner that was previously hidden while the panel waits for older history is shown again.
 - Fixed the “Custom” badge that appeared wrongly in the filter bar for presets such as “Last 7 days”.
