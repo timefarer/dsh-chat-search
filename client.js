@@ -245,8 +245,8 @@ window.__ModuleLoader__.load({
       'config.backgroundIndexHint': '启动后在后台预热并保持最新；关闭后只在搜索时建立',
       'config.diskCache': '磁盘缓存',
       'config.diskCacheHint': '保存解析结果，重启后只重读有变化的会话',
-      'config.chatCtrlF': '会话搜索快捷键兼容',
-      'config.chatCtrlFHint': '开启 DSH「新版文件预览」后，文档的文本/代码预览区固定占用 Ctrl/Cmd+F；聊天等普通区域按它仍会打开会话搜索',
+      'config.chatCtrlF': 'Ctrl/Cmd+F 场景兼容',
+      'config.chatCtrlFHint': '开启后，会话内 Ctrl/Cmd+F 按区域分工：文本/代码预览区查找文件内容，聊天等区域仍打开会话搜索，避免与「新版文件预览」互相抢占。',
       'config.save': '保存',
       'config.saved': '已保存',
       'config.saving': '正在保存…',
@@ -384,8 +384,8 @@ window.__ModuleLoader__.load({
       'config.backgroundIndexHint': 'Warm and refresh the index in the background after launch; when off, it is built on search only',
       'config.diskCache': 'Disk cache',
       'config.diskCacheHint': 'Keep parsed results on disk so only changed sessions are re-read after a restart',
-      'config.chatCtrlF': 'Conversation-search shortcut compatibility',
-      'config.chatCtrlFHint': 'With DSH’s new file preview enabled, text/code document previews permanently use Ctrl/Cmd+F; in chat and other plain areas it still opens conversation search',
+      'config.chatCtrlF': 'Ctrl/Cmd+F scope compatibility',
+      'config.chatCtrlFHint': 'When on, Ctrl/Cmd+F in a conversation works by area: text/code previews find within the file, while chat and other areas still open conversation search — no clash with the new file preview.',
       'config.save': 'Save',
       'config.saved': 'Saved',
       'config.saving': 'Saving…',
@@ -456,7 +456,7 @@ window.__ModuleLoader__.load({
       '.dsh-cg-head-text{min-width:0}',
       '.dsh-cg-title{margin:0;font-size:calc(var(--dsh-content-font-size,14px) + 7px);font-weight:600;line-height:1.3}',
       '.dsh-cg-sub{margin:8px 0 0;color:var(--dsw-alias-label-secondary);line-height:1.6}',
-      '.dsh-cg-bar{flex:none;display:flex;flex-direction:column;gap:10px;width:100%;max-width:1080px;margin:0 auto;padding:16px 32px 12px;box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l1);transition:padding-top .22s ease}',
+      '.dsh-cg-bar{flex:none;display:flex;flex-direction:column;gap:10px;width:100%;max-width:1080px;margin:0 auto;padding:16px 32px 12px;box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l1)}',
       '.dsh-cg-row{display:flex;align-items:center;gap:8px}',
       '.dsh-cg-field{display:flex;align-items:center;gap:8px;flex:1;min-width:0;height:38px;padding:0 10px 0 12px;border:.5px solid var(--dsw-alias-border-l3);border-radius:12px;background:var(--dsw-alias-bg-layer-1);transition:border-color .15s}',
       '.dsh-cg-field:hover{border-color:var(--dsw-alias-border-l2)}',
@@ -562,7 +562,7 @@ window.__ModuleLoader__.load({
       '.dsh-filter-input--modified{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
       '.dsh-filter-badge{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;background:rgba(74,144,255,.12);color:var(--dsw-alias-brand-primary);font-size:11px;line-height:1}',
       '.dsh-filter-head{display:inline-flex;align-items:center;gap:6px}',
-      '.dsh-cfg-card{display:flex;flex-direction:column;gap:14px;margin:12px 0;padding:16px 18px;border:0;border-radius:14px;background:var(--dsw-alias-bg-layer-2,#f3f5f8)}',
+      '.dsh-cfg-card{display:flex;flex-direction:column;gap:14px;margin:4px 0 8px;padding:4px 0}',
       '.dsh-cfg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}',
       '.dsh-cfg-headtext{display:flex;flex-direction:column;gap:3px;min-width:0}',
       '.dsh-cfg-title{font-size:15px;font-weight:600;line-height:1.35}',
@@ -4914,7 +4914,7 @@ window.__ModuleLoader__.load({
       const heroEmpty = query.trim() === '' && !firstBuild
       return h(
         'div',
-        { className: heroEmpty ? 'dsh-cg-page dsh-cg-page--hero' : 'dsh-cg-page', ref: pageRef },
+        { className: 'dsh-cg-page', ref: pageRef },
         readyNotice === null
           ? null
           : h('div', { className: 'dsh-cg-toast', role: 'status', 'aria-live': 'polite' }, readyNotice),
@@ -5443,28 +5443,23 @@ window.__ModuleLoader__.load({
         }
       }, 'conversation-search: tab type')
 
-      /* DSH 0.3.x renders these two seats on the plugin/bundle page. The bundle seat gives the
-         package page its settings card; the row seat covers the older per-component entry. */
-      for (const [name, key] of [
-        ['plugins.bundle.config', 'dsh-chat-search'],
-        ['plugins.row.config', 'dsh-chat-search#conversation-search'],
-      ]) {
-        ctx.effect(
-          () =>
-            ctx.slots.inject(name, () =>
-              ctx.slots.register({ name, key, locale: NS }, (props) =>
-                props !== null && props !== undefined && props.view === 'summary'
-                  ? h(
-                      'span',
-                      { className: 'dsh-cfg-desc' },
-                      t('config.defaultDays') + ' · ' + t('config.backgroundIndex'),
-                    )
-                  : h(PluginConfigCard, { ...props, t }),
-              ),
+      /* DSH 0.3.x renders the bundle seat on the plugin page itself, under the description and
+         above the component rows. There is no per-row config page: settings stay outside. */
+      ctx.effect(
+        () =>
+          ctx.slots.inject('plugins.bundle.config', () =>
+            ctx.slots.register({ name: 'plugins.bundle.config', key: 'dsh-chat-search', locale: NS }, (props) =>
+              props !== null && props !== undefined && props.view === 'summary'
+                ? h(
+                    'span',
+                    { className: 'dsh-cfg-desc' },
+                    t('config.defaultDays') + ' · ' + t('config.backgroundIndex'),
+                  )
+                : h(PluginConfigCard, { ...props, t }),
             ),
-          `conversation-search: ${name}`,
-        )
-      }
+          ),
+        'conversation-search: plugins.bundle.config',
+      )
     }
 
     return {
