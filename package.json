@@ -52,7 +52,9 @@
     "docs/preview-global.zh.svg",
     "docs/preview-global.en.svg",
     "docs/preview-panel.zh.svg",
-    "docs/preview-panel.en.svg"
+    "docs/preview-panel.en.svg",
+    "docs/shot-global.zh.png",
+    "docs/shot-panel.zh.png"
   ],
   "scripts": {
     "check": "node --check index.js && node --check client.js",

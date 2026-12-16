@@ -222,6 +222,7 @@ window.__ModuleLoader__.load({
       'jump.hint': '正在定位并高亮命中内容',
       'global.legend': '▾ 展开 / 收起 　 点击段落即可跳转并高亮',
       'global.refreshing': '正在刷新索引',
+      'global.jumping': '正在打开会话并定位…',
       'global.refreshingHint': '正在建立索引…',
       'jump.label': '跳转',
       'jump.paraHint': '跳到这一段并高亮命中内容',
@@ -243,8 +244,8 @@ window.__ModuleLoader__.load({
       'config.backgroundIndexHint': '启动后在后台预热并保持最新；关闭后只在搜索时建立',
       'config.diskCache': '磁盘缓存',
       'config.diskCacheHint': '保存解析结果，重启后只重读有变化的会话',
-      'config.chatCtrlF': 'Ctrl/Cmd+F 快捷搜索',
-      'config.chatCtrlFHint': '文件预览固定占用 Ctrl/Cmd+F；在文件或编辑器之外，按它仍会打开会话搜索',
+      'config.chatCtrlF': '会话搜索快捷键兼容',
+      'config.chatCtrlFHint': '文档编辑区固定占用 Ctrl/Cmd+F；在文件或编辑器之外，按它仍会打开会话搜索',
       'config.save': '保存',
       'config.saved': '已保存',
       'config.saving': '正在保存…',
@@ -359,6 +360,7 @@ window.__ModuleLoader__.load({
       'jump.hint': 'Locating and highlighting the match',
       'global.legend': '▾ Expand / collapse 　 Click a paragraph to jump and highlight',
       'global.refreshing': 'Refreshing…',
+      'global.jumping': 'Opening the session and locating…',
       'global.refreshingHint': 'Building the index…',
       'jump.label': 'Jump',
       'jump.paraHint': 'Jump to this paragraph and highlight the match',
@@ -380,8 +382,8 @@ window.__ModuleLoader__.load({
       'config.backgroundIndexHint': 'Warm and refresh the index in the background after launch; when off, it is built on search only',
       'config.diskCache': 'Disk cache',
       'config.diskCacheHint': 'Keep parsed results on disk so only changed sessions are re-read after a restart',
-      'config.chatCtrlF': 'Ctrl/Cmd+F shortcut',
-      'config.chatCtrlFHint': 'File previews permanently use Ctrl/Cmd+F; outside files and editors it still opens search',
+      'config.chatCtrlF': 'Conversation-search shortcut compatibility',
+      'config.chatCtrlFHint': 'Document editors permanently use Ctrl/Cmd+F; outside files and editors it still opens conversation search',
       'config.save': 'Save',
       'config.saved': 'Saved',
       'config.saving': 'Saving…',
@@ -447,7 +449,8 @@ window.__ModuleLoader__.load({
       '.dsh-csearch-snippet mark{padding:0 1px;border-radius:2px;background:rgba(255,199,0,.45);color:inherit}',
       '.dsh-csearch-summary{padding:2px 8px 6px;color:var(--dsw-alias-label-secondary);font-size:11px}',
       '.dsh-cg-page{display:flex;flex-direction:column;flex:1 1 auto;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size-secondary,13px)}',
-      '.dsh-cg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex:none;width:100%;max-width:1080px;margin:0 auto;padding:28px 32px 0;box-sizing:border-box}',
+      '.dsh-cg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex:none;width:100%;max-width:1080px;margin:0 auto;padding:28px 32px 0;box-sizing:border-box;transition:padding-top .22s ease}',
+      '.dsh-cg-page--hero .dsh-cg-head{padding-top:clamp(56px,15vh,150px)}',
       '.dsh-cg-head-text{min-width:0}',
       '.dsh-cg-title{margin:0;font-size:calc(var(--dsh-content-font-size,14px) + 7px);font-weight:600;line-height:1.3}',
       '.dsh-cg-sub{margin:8px 0 0;color:var(--dsw-alias-label-secondary);line-height:1.6}',
@@ -528,6 +531,7 @@ window.__ModuleLoader__.load({
       '.dsh-cg-progress--indeterminate .dsh-cg-progress-fill{width:35%;animation:dsh-cg-indeterminate 1.1s ease-in-out infinite}',
       '@keyframes dsh-cg-indeterminate{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}',
       '.dsh-cg-page{position:relative}',
+      '.dsh-cg-jump-hint{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:2100;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--dsw-alias-bg-layer-1,#fff);border:.5px solid var(--dsw-alias-border-l1);box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:12px;color:var(--dsw-alias-label-primary)}',
       '.dsh-cg-toast{align-self:center;margin:10px auto 0;padding:6px 12px;border-radius:999px;border:.5px solid var(--dsw-alias-state-success-primary,#2f8f4e);color:var(--dsw-alias-state-success-primary,#2f8f4e);font-size:12px}',
       '.dsh-cg-progress{display:flex;flex-direction:column;align-items:center;gap:5px;width:min(320px,70%);margin:10px auto 2px}',
       '.dsh-cg-progress-track{width:100%;height:4px;border-radius:2px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}',
@@ -570,6 +574,14 @@ window.__ModuleLoader__.load({
       '.dsh-cfg-status{font-size:12px;color:var(--dsw-alias-label-secondary)}',
       '.dsh-cfg-input{height:30px;min-width:114px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
       '.dsh-cfg-number{width:76px;min-width:0;text-align:right}',
+      '.dsh-cfg-select{position:relative}',
+      '.dsh-cfg-select-trigger{height:30px;min-width:126px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer}',
+      '.dsh-cfg-select-caret{font-size:10px;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-cfg-select-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:158px;padding:6px;border:.5px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 10px 30px rgba(15,23,42,.14);z-index:30}',
+      '.dsh-cfg-select-option{display:flex;align-items:center;justify-content:space-between;width:100%;height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}',
+      '.dsh-cfg-select-option:hover{background:rgba(127,137,154,.12)}',
+      '.dsh-cfg-select-option--on{font-weight:600}',
+      '.dsh-cfg-select-check{font-size:12px}',
       '.dsh-cfg-save{height:28px;padding:0 12px;border:0;border-radius:8px;background:var(--dsw-alias-brand-primary,#3b82f6);color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer}',
       '.dsh-cfg-save:disabled{opacity:.55;cursor:default}',
       '.dsh-cfg-switch{position:relative;flex:0 0 auto;width:36px;height:20px;padding:0;border:0;border-radius:999px;background:var(--dsw-alias-bg-layer-4,#d6dae1);cursor:pointer;transition:background .16s ease}',
@@ -3321,6 +3333,23 @@ window.__ModuleLoader__.load({
       const t = props.t
       const [options, setOptions] = useState(() => ({ ...pluginSettings }))
       const [status, setStatus] = useState('')
+      const [menuOpen, setMenuOpen] = useState(false)
+      const menuRef = useRef(null)
+      useEffect(() => {
+        if (!menuOpen) return undefined
+        const onDown = (event) => {
+          if (menuRef.current !== null && !menuRef.current.contains(event.target)) setMenuOpen(false)
+        }
+        const onKey = (event) => {
+          if (event.key === 'Escape') setMenuOpen(false)
+        }
+        document.addEventListener('mousedown', onDown)
+        document.addEventListener('keydown', onKey)
+        return () => {
+          document.removeEventListener('mousedown', onDown)
+          document.removeEventListener('keydown', onKey)
+        }
+      }, [menuOpen])
       useEffect(() => {
         let alive = true
         fetchPluginSettings().then(() => {
@@ -3372,6 +3401,8 @@ window.__ModuleLoader__.load({
             : status.startsWith('failed:')
               ? h('span', { className: 'dsh-csearch-error' }, t('config.failed', { message: status.slice(7) }))
               : null
+      const dayOptions = [7, 14, 30, 0]
+      const dayLabel = (days) => (days === 0 ? t('filters.allTime') : t('filters.lastDays', { days }))
       return h(
         'div',
         { className: 'dsh-cfg-card' },
@@ -3401,23 +3432,52 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'dsh-cfg-col' },
-            h(
-              'label',
-              { className: 'dsh-cfg-row' },
-              h('span', { className: 'dsh-cfg-label' }, t('config.defaultDays')),
               h(
-                'select',
-                {
-                  className: 'dsh-cfg-input',
-                  value: String(options.defaultDays),
-                  onChange: (event) => update({ defaultDays: Number(event.target.value) }),
-                },
-                h('option', { value: '7' }, t('filters.lastDays', { days: 7 })),
-                h('option', { value: '14' }, t('filters.lastDays', { days: 14 })),
-                h('option', { value: '30' }, t('filters.lastDays', { days: 30 })),
-                h('option', { value: '0' }, t('filters.allTime')),
+                'div',
+                { className: 'dsh-cfg-row' },
+                h('span', { className: 'dsh-cfg-label' }, t('config.defaultDays')),
+                h(
+                  'div',
+                  { className: 'dsh-cfg-select', ref: menuRef },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dsh-cfg-select-trigger',
+                      'aria-haspopup': 'listbox',
+                      'aria-expanded': menuOpen,
+                      onClick: () => setMenuOpen((open) => !open),
+                    },
+                    h('span', null, dayLabel(options.defaultDays)),
+                    h('span', { className: 'dsh-cfg-select-caret', 'aria-hidden': 'true' }, '▾'),
+                  ),
+                  menuOpen
+                    ? h(
+                        'div',
+                        { className: 'dsh-cfg-select-menu', role: 'listbox' },
+                        dayOptions.map((days) =>
+                          h(
+                            'button',
+                            {
+                              key: String(days),
+                              type: 'button',
+                              role: 'option',
+                              'aria-selected': options.defaultDays === days,
+                              className:
+                                options.defaultDays === days ? 'dsh-cfg-select-option dsh-cfg-select-option--on' : 'dsh-cfg-select-option',
+                              onClick: () => {
+                                update({ defaultDays: days })
+                                setMenuOpen(false)
+                              },
+                            },
+                            dayLabel(days),
+                            options.defaultDays === days ? h('span', { className: 'dsh-cfg-select-check' }, '✓') : null,
+                          ),
+                        ),
+                      )
+                    : null,
+                ),
               ),
-            ),
             h(
               'label',
               { className: 'dsh-cfg-row' },
@@ -4342,60 +4402,6 @@ window.__ModuleLoader__.load({
         if (moveRowFocus(event.currentTarget, event.key === 'ArrowDown' ? 1 : -1)) event.preventDefault()
       }, [])
 
-      /* A search page opens ready to type. The slot may mount this page while it is still hidden,
-         and the click that revealed it can steal focus a moment later, so retry after it settles. */
-      /* The input is usable only once a build is no longer running. Keep that protection and retry
-         focus when the lock lifts: the page can be visible the whole time while the first build runs. */
-      const inputLocked = indexBuilt === true && (refreshing || (build !== null && build.active === true))
-      useEffect(() => {
-        if (inputLocked) return undefined
-        const input = inputRef.current
-        if (input === null || typeof input.focus !== 'function') return undefined
-        const timers = []
-        const focus = () => {
-          if (typeof document !== 'undefined' && document.activeElement === input) return
-          const active = typeof document !== 'undefined' ? document.activeElement : null
-          const editing =
-            active !== null &&
-            active !== undefined &&
-            (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable === true)
-          if (editing) return
-          try {
-            input.focus()
-          } catch (error) {
-            /* A detached input needs no focus. */
-          }
-        }
-        const schedule = () => {
-          focus()
-          timers.push(setTimeout(focus, 80), setTimeout(focus, 260))
-        }
-        if (typeof IntersectionObserver !== 'function' || pageRef.current === null) {
-          schedule()
-          return () => timers.forEach((timer) => clearTimeout(timer))
-        }
-        let visible = false
-        const observer = new IntersectionObserver(
-          (entries) => {
-            const entry = entries[0]
-            if (entry === undefined) return
-            if (entry.isIntersecting) {
-              if (!visible) {
-                visible = true
-                schedule()
-              }
-            } else {
-              visible = false
-            }
-          },
-          { threshold: 0.01 },
-        )
-        observer.observe(pageRef.current)
-        return () => {
-          observer.disconnect()
-          timers.forEach((timer) => clearTimeout(timer))
-        }
-      }, [inputLocked])
 
       /* Warm the Host index in the background, so the first query is not the one paying for it. */
       useEffect(() => {
@@ -4891,12 +4897,21 @@ window.__ModuleLoader__.load({
         )
       }
 
+      const heroEmpty = query.trim() === '' && !firstBuild
       return h(
         'div',
-        { className: 'dsh-cg-page', ref: pageRef },
+        { className: heroEmpty ? 'dsh-cg-page dsh-cg-page--hero' : 'dsh-cg-page', ref: pageRef },
         readyNotice === null
           ? null
           : h('div', { className: 'dsh-cg-toast', role: 'status', 'aria-live': 'polite' }, readyNotice),
+        pendingRow === ''
+          ? null
+          : h(
+              'div',
+              { className: 'dsh-cg-jump-hint', role: 'status', 'aria-live': 'polite' },
+              spinner('sm'),
+              t('global.jumping'),
+            ),
         h(
           'div',
           { className: 'dsh-cg-head' },
