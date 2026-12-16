@@ -7,3 +7,5 @@ Thumbs.db
 .release-notes.md
 # 本地私有笔记（开发记录、投稿材料、SYS-CODE 相关），不公开
 .notes/
+# 用户原始截图：含个人信息，只保存在本地，禁止提交
+user-screenshots/

@@ -94,7 +94,7 @@ Open `Plugins → Session search`:
 | Default turns per session | 30 | Only the latest N turns of each session; 0 means unlimited |
 | Background index | On | Warms up ~1.5 s after launch, then checks every 15 s and refreshes in the background when older than 30 s. Off = build on search only |
 | Disk cache | On | Caches parsed sessions on disk so a restart re-reads only changed sessions. Off = neither read nor write it |
-| Conversation-search shortcut compatibility | On | With DSH’s new file preview enabled, text/code document previews use Ctrl/Cmd+F; in chat and other plain areas it still opens conversation search |
+| Ctrl/Cmd+F scope compatibility | On | When on, Ctrl/Cmd+F in a conversation works by area: text/code previews find within the file, while chat and other areas still open conversation search — no clash with the new file preview. |
 
 Shortcuts themselves are not duplicated here: manage them in Settings → General → Shortcuts, where
 conflicts are reported and keys can be rebound.
