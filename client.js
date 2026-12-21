@@ -764,14 +764,14 @@ window.__ModuleLoader__.load({
               anchor: paragraph.anchor || '',
               seq: paragraph.seq,
               text,
-              segments: fileOnly ? [] : segmentsOf(text, words),
+              segments: fileOnly ? [] : segmentsOf(displayMarkdown(text), words),
               files: Array.isArray(paragraph.outputFiles) ? paragraph.outputFiles : [],
               hits: typeof paragraph.hits === 'number' ? paragraph.hits : 1,
             })
             matches += 1
           }
           if (items.length === 0 && question.matched !== true) continue
-          groups.push({ turn: question.number, question: String(question.text || ''), items, external: true })
+          groups.push({ turn: question.number, question: displayMarkdown(String(question.text || '')), items, external: true })
         }
       }
       return { groups, matches, truncated: false }
@@ -1487,7 +1487,7 @@ window.__ModuleLoader__.load({
         if (roleOf(node) !== 'user') continue
         const content = textOfNode(node, 'user')
         if (content.text === '' && content.files.length === 0) continue
-        turnQuestions.set(located, previewLine(content.text === '' ? content.files.join(' ') : content.text))
+        turnQuestions.set(located, previewLine(displayMarkdown(content.text === '' ? content.files.join(' ') : content.text)))
       }
       /* Paragraph numbers continue across every reply message of a Turn, like the Host corpus. */
       const turnOffsets = new Map()
@@ -1535,7 +1535,7 @@ window.__ModuleLoader__.load({
             textMatched,
             files: unit.files,
             matchedFiles: fileHits,
-            segments: unit.kind === 'file' ? [] : segmentsOf(snippetOf(unit.text, words), words),
+            segments: unit.kind === 'file' ? [] : segmentsOf(snippetOf(displayMarkdown(unit.text), words), words),
           })
           matches += 1
         }
@@ -2397,6 +2397,29 @@ window.__ModuleLoader__.load({
       return ranges
     }
 
+    /** The rectangle the landing should follow: paragraph, chosen hit, or first hit (never a
+        whole long message when the paragraph text moved or changed its Markdown shape). */
+    function landingRange(row, anchor) {
+      if (selectedRow === row && rangeAlive(selectedRange)) return selectedRange
+      if (typeof anchor === 'string' && anchor !== '') {
+        const paragraph = paragraphRange(row, anchor)
+        if (paragraph !== null) return paragraph
+      }
+      const key = row.getAttribute && row.getAttribute('data-chat-node-key')
+      if (key && lastPaint.key === key) {
+        if (Array.isArray(lastPaint.ranges)) {
+          for (const range of lastPaint.ranges) {
+            if (rangeAlive(range)) return range
+          }
+        }
+        if (lastPaint.focus && lastPaint.focus !== null) {
+          const hit = hitFocusRange(row, lastPaint.focus, anchor)
+          if (hit !== null) return hit
+        }
+      }
+      return null
+    }
+
     /**
      * Put the paragraph back in the middle when something else moved the scrollport after the jump.
      *
@@ -2406,13 +2429,8 @@ window.__ModuleLoader__.load({
     function reassertLanding(row, anchor, delay) {
       if (row === undefined || row === null) return false
       const scroller = conversationScrollerOf(row)
-      const range =
-        selectedRow === row && rangeAlive(selectedRange)
-          ? selectedRange
-          : typeof anchor === 'string' && anchor !== ''
-            ? paragraphRange(row, anchor)
-            : null
-      const rect = range !== null ? range.getBoundingClientRect() : row.getBoundingClientRect()
+      const range = landingRange(row, anchor)
+      const rect = range === null ? null : range.getBoundingClientRect()
       if (scroller === null || rect === null || rect.height < 1) return false
       const box = scroller.getBoundingClientRect()
       const delta = (rect.top - box.top) - (scroller.clientHeight - rect.height) / 2
@@ -2494,13 +2512,8 @@ window.__ModuleLoader__.load({
     function correctCenter(row, anchor) {
       const scroller = conversationScrollerOf(row)
       if (scroller === null) return
-      const range =
-        selectedRow === row && rangeAlive(selectedRange)
-          ? selectedRange
-          : typeof anchor === 'string' && anchor !== ''
-            ? paragraphRange(row, anchor)
-            : null
-      const rect = range !== null ? range.getBoundingClientRect() : row.getBoundingClientRect()
+      const range = landingRange(row, anchor)
+      const rect = range === null ? null : range.getBoundingClientRect()
       if (rect === null || rect.height < 1) return
       const box = scroller.getBoundingClientRect()
       const delta = (rect.top - box.top) - (scroller.clientHeight - rect.height) / 2
@@ -3003,7 +3016,7 @@ window.__ModuleLoader__.load({
       const role = roleOf(node)
       /* Collapse whitespace exactly like the Host does when it builds the anchor, otherwise a
          multi-line paragraph never matches its own copied text. */
-      const text = role === null ? '' : textOfNode(node, role).text.toLowerCase().replace(/\s+/g, ' ').trim()
+      const text = role === null ? '' : stripInlineMarkdown(textOfNode(node, role).text).toLowerCase().replace(/\s+/g, ' ').trim()
       nodeTextCache.set(node, text)
       return text
     }
@@ -3031,6 +3044,16 @@ window.__ModuleLoader__.load({
      */
     function stripInlineMarkdown(value) {
       return String(value)
+        /* Block syntax the rendered DOM never shows: fence lines, heading hashes, quotes, list
+           numbers / bullets, task boxes and table separators. Anchors come from the raw message;
+           without these, a heading such as "## 测试方法" could never be found in the rendered row. */
+        .replace(/^\s{0,3}(?:```|~~~)[^\n]*$/gm, '')
+        .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+        .replace(/^\s{0,3}(?:>\s?)+/gm, '')
+        .replace(/^\s*[-*+]\s+(?:\[[ xX]\]\s+)?/gm, '')
+        .replace(/^\s*\d+[.)]\s+/gm, '')
+        .replace(/^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{0,}:?\s*\|?\s*$/gm, '')
+        .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (line) => line.replace(/\|/g, ' '))
         .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
         .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
         .replace(/`{1,3}([^`]*)`{1,3}/g, '$1')
@@ -3038,6 +3061,15 @@ window.__ModuleLoader__.load({
         .replace(/__([^_]+)__/g, '$1')
         .replace(/\*([^*]+)\*/g, '$1')
         .replace(/~~([^~]+)~~/g, '$1')
+    }
+
+    /** Plain, readable paragraph text for result snippets (no raw Markdown punctuation). */
+    function displayMarkdown(value) {
+      return stripInlineMarkdown(value)
+        .replace(/[ \t]+/g, ' ')
+        .replace(/ *\n */g, '\n')
+        .replace(/\n{2,}/g, '\n')
+        .trim()
     }
 
     /**
@@ -4794,7 +4826,7 @@ window.__ModuleLoader__.load({
       const paragraphRow = (session, question, paragraph) => {
         const files = Array.isArray(paragraph.outputFiles) ? paragraph.outputFiles : []
         const fileOnly = paragraph.kind === 'file'
-        const segments = segmentsOf(typeof paragraph.text === 'string' ? paragraph.text : '', resultWords)
+        const segments = segmentsOf(displayMarkdown(typeof paragraph.text === 'string' ? paragraph.text : ''), resultWords)
         return h(
           'button',
           {
@@ -4870,7 +4902,12 @@ window.__ModuleLoader__.load({
         const text = h(
           'span',
           { className: 'dsh-cg-q-text', title: question.text },
-          markSegments(segmentsOf(question.text === '' ? t('global.question.empty') : question.text, resultWords)),
+                    markSegments(
+                      segmentsOf(
+                        question.text === '' ? t('global.question.empty') : displayMarkdown(question.text),
+                        resultWords,
+                      ),
+                    ),
         )
         const head = expandable
           ? h(
