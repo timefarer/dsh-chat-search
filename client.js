@@ -1408,31 +1408,10 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Resolve the clicked occurrence to a DOM range inside the rendered message row. */
-    function hitFocusRange(row, focus, anchor) {
-      if (focus === null || focus === undefined || typeof focus.hitText !== 'string' || focus.hitText === '') return null
-      const built = normalizedTextMap(row)
-      if (built === null || built.text === '' || typeof document.createRange !== 'function') return null
-      const lower = built.text.toLowerCase()
-      const hit = normalizeAnchor(focus.hitText)
-      /* A snippet may put an ellipsis at its cut edge; the rendered paragraph has no such char. */
-      const context = normalizeAnchor(focus.context).replace(/…/g, '')
-      if (hit === '' || context === '') return null
-      let hitAt = context.indexOf(hit, Math.max(0, (focus.beforeLength || 0) - 2))
-      if (hitAt < 0) hitAt = context.indexOf(hit)
-      if (hitAt < 0) return null
-      let from = 0
-      const paragraph = normalizeAnchor(anchor)
-      if (paragraph !== '') {
-        const at = lower.indexOf(paragraph)
-        if (at >= 0) from = at
-      }
-      let at = context === '' ? -1 : lower.indexOf(context, from)
-      if (at < 0 && context !== '') at = lower.indexOf(context)
-      if (at < 0) return null
-      const startAt = at + hitAt
+    /** Build a Range from two normalized-text map indexes. */
+    function rangeFromTextMap(built, startAt, length) {
       const startEntry = built.map[startAt]
-      const endEntry = built.map[startAt + hit.length - 1]
+      const endEntry = built.map[startAt + length - 1]
       if (startEntry === undefined || endEntry === undefined) return null
       try {
         const range = document.createRange()
@@ -1442,6 +1421,57 @@ window.__ModuleLoader__.load({
       } catch (error) {
         return null
       }
+    }
+
+    /** Resolve the clicked occurrence to a DOM range inside the rendered message row. */
+    function hitFocusRange(row, focus, anchor, words) {
+      if (focus === null || focus === undefined || typeof focus.hitText !== 'string' || focus.hitText === '') return null
+      const built = normalizedTextMap(row)
+      if (built === null || built.text === '' || typeof document.createRange !== 'function') return null
+      const lower = built.text.toLowerCase()
+      const hit = normalizeAnchor(focus.hitText)
+      /* A snippet may put an ellipsis at its cut edge; the rendered paragraph has no such char. */
+      const context = normalizeAnchor(focus.context).replace(/…/g, '')
+      let from = 0
+      const paragraph = normalizeAnchor(anchor)
+      if (paragraph !== '') {
+        const at = lower.indexOf(paragraph)
+        if (at >= 0) from = at
+      }
+      if (hit !== '' && context !== '') {
+        let hitAt = context.indexOf(hit, Math.max(0, (focus.beforeLength || 0) - 2))
+        if (hitAt < 0) hitAt = context.indexOf(hit)
+        let at = hitAt < 0 ? -1 : lower.indexOf(context, from)
+        if (at < 0) at = hitAt < 0 ? -1 : lower.indexOf(context)
+        if (at >= 0) {
+          const byContext = rangeFromTextMap(built, at + hitAt, hit.length)
+          if (byContext !== null) return byContext
+        }
+      }
+      /* Context can differ after the renderer rewrites links, emoji or emphasis. Fall back to
+         the hit's ordinal from the start of the paragraph: snippets always start at the first
+         hit, so their mark index is the merged occurrence index in the rendered paragraph. */
+      if (!Array.isArray(words) || words.length === 0) return null
+      const spots = []
+      for (const word of words) {
+        if (typeof word !== 'string' || word === '') continue
+        let at = lower.indexOf(word, from)
+        while (at >= 0 && spots.length < 120) {
+          spots.push([at, at + word.length])
+          at = lower.indexOf(word, at + word.length)
+        }
+      }
+      if (spots.length === 0) return null
+      spots.sort((left, right) => left[0] - right[0] || right[1] - left[1])
+      const merged = []
+      for (const spot of spots) {
+        const last = merged[merged.length - 1]
+        if (last !== undefined && spot[0] <= last[1]) last[1] = Math.max(last[1], spot[1])
+        else merged.push([spot[0], spot[1]])
+      }
+      const wanted = merged[typeof focus.index === 'number' ? focus.index : 0]
+      if (wanted === undefined) return null
+      return rangeFromTextMap(built, wanted[0], wanted[1] - wanted[0])
     }
 
     /** A one-line question preview for a group header. */
@@ -2199,6 +2229,54 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /**
+     * The rendered block that holds the paragraph: a paragraph/list/table/code block. The anchor
+     * itself only names the first 80 characters, so painting the rail from that range alone made
+     * it cover just the first line (and look detached from a hit further down the same block).
+     */
+    function paragraphBlockRange(row, anchor) {
+      const base = paragraphRange(row, anchor)
+      if (base === null) return null
+      try {
+        let element = base.startContainer
+        if (element !== null && element !== undefined && element.nodeType === 3) element = element.parentElement
+        let chosen = null
+        let list = null
+        while (element !== null && element !== undefined && element !== row) {
+          const tag = String(element.tagName || '').toUpperCase()
+          if (tag === 'TABLE') {
+            chosen = element
+            break
+          }
+          if (tag === 'UL' || tag === 'OL') list = element
+          if (
+            chosen === null &&
+            (tag === 'P' ||
+              tag === 'LI' ||
+              /^H[1-6]$/.test(tag) ||
+              tag === 'PRE' ||
+              tag === 'BLOCKQUOTE' ||
+              tag === 'TD' ||
+              tag === 'TH' ||
+              tag === 'DT' ||
+              tag === 'DD')
+          ) {
+            chosen = element
+          }
+          element = element.parentElement
+        }
+        if (list !== null) chosen = list
+        if (chosen !== null && chosen !== row && typeof row.contains === 'function' && row.contains(chosen)) {
+          const range = document.createRange()
+          range.selectNodeContents(chosen)
+          return range
+        }
+      } catch (error) {
+        /* A renderer without familiar block elements still gets the anchor range. */
+      }
+      return base
+    }
+
     /** Debug dump of one message's element tree, so a failed anchor match can be diagnosed. */
     /** Drop the arrival marker and the rail; the next jump paints both again. */
     function clearSelection() {
@@ -2225,7 +2303,7 @@ window.__ModuleLoader__.load({
       /* Keep the paragraph we already matched while a re-render settles. Re-running the text
          search on every replay could pick a different paragraph when anchors share a prefix,
          which is what made the blue rail and the highlighted paragraph jump around. */
-      const range = same && rangeAlive(selectedRange) ? selectedRange : paragraphRange(row, wanted)
+      const range = same && rangeAlive(selectedRange) ? selectedRange : paragraphBlockRange(row, wanted)
       selectedAnchor = wanted
       selectedRow = row
       paintRail(row, range)
@@ -2240,7 +2318,7 @@ window.__ModuleLoader__.load({
     }
 
     /** The ranges painted last, so a replay can tell "still valid" from "a re-render killed them". */
-    let lastPaint = { key: '', ranges: [], anchor: '', focus: null }
+    let lastPaint = { key: '', ranges: [], anchor: '', focus: null, words: [] }
 
     function rangeAlive(range) {
       if (range === null || range === undefined) return false
@@ -2285,7 +2363,7 @@ window.__ModuleLoader__.load({
     function paintHighlight(row, words, scroller, anchor, focus) {
       paintSelection(row, anchor)
       const ranges = wordRanges(row, words)
-      const selected = focus !== null && focus !== undefined ? hitFocusRange(row, focus, anchor) : null
+      const selected = focus !== null && focus !== undefined ? hitFocusRange(row, focus, anchor, words) : null
       const others = selected === null ? ranges : ranges.filter((range) => !sameRange(range, selected))
       let native = nativeHighlightsAvailable()
       if (native) {
@@ -2363,7 +2441,7 @@ window.__ModuleLoader__.load({
       const ranges = paintHighlight(row, words, scroller, anchor, hitFocus)
       /* Centre on the paragraph itself, not on the first keyword: a target that is already on
          screen must still move to the middle, which is what "jump" means to a reader. */
-      const paragraph = typeof anchor === 'string' ? paragraphRange(row, anchor) : null
+      const paragraph = typeof anchor === 'string' ? paragraphBlockRange(row, anchor) : null
       const focus = paragraph !== null ? paragraph.getBoundingClientRect() : null
       if (scroller !== null) {
         const rect = focus !== null && focus.height > 0
@@ -2402,7 +2480,7 @@ window.__ModuleLoader__.load({
     function landingRange(row, anchor) {
       if (selectedRow === row && rangeAlive(selectedRange)) return selectedRange
       if (typeof anchor === 'string' && anchor !== '') {
-        const paragraph = paragraphRange(row, anchor)
+        const paragraph = paragraphBlockRange(row, anchor)
         if (paragraph !== null) return paragraph
       }
       const key = row.getAttribute && row.getAttribute('data-chat-node-key')
@@ -2413,7 +2491,7 @@ window.__ModuleLoader__.load({
           }
         }
         if (lastPaint.focus && lastPaint.focus !== null) {
-          const hit = hitFocusRange(row, lastPaint.focus, anchor)
+          const hit = hitFocusRange(row, lastPaint.focus, anchor, lastPaint.words)
           if (hit !== null) return hit
         }
       }
@@ -2481,7 +2559,7 @@ window.__ModuleLoader__.load({
         /* Last resort: paint on the hidden row; scrollIntoView still brings it into view. */
         row = hidden
       }
-      lastPaint = { key: nodeKey, ranges: scrollAndPaint(row, words, anchor, focus), anchor, focus: focus || null }
+      lastPaint = { key: nodeKey, ranges: scrollAndPaint(row, words, anchor, focus), anchor, focus: focus || null, words }
       /* Click (or panel pick) to a visible landing marker: the number performance work must move. */
       jumpTiming.lastMs = Date.now() - (jumpTiming.requestedAt === 0 ? Date.now() : jumpTiming.requestedAt)
       jumpTiming.requestedAt = 0
@@ -2543,7 +2621,7 @@ window.__ModuleLoader__.load({
           if (lastPaint.key !== nodeKey || !rangesAlive(lastPaint.ranges)) {
             /* Only the first pass scrolls; later passes exist for the marker alone. */
             const ranges = paintHighlight(row, words, conversationScrollerOf(row), anchor, focus)
-            lastPaint = { key: nodeKey, ranges, anchor, focus }
+            lastPaint = { key: nodeKey, ranges, anchor, focus, words }
             return
           }
           /* Only rebuild the rail when its range actually died. Repainting a healthy selection
