@@ -1,5 +1,21 @@
 # 更新记录
 
+## 1.3.3
+
+- **首次点击就生效**：会话搜索的结果已经出现、但对应的对话消息还没渲染出来时，点击不再像没反应。结果行会立刻保持选中并显示「正在定位并跳转…」，消息一行渲染出来就自动完成跳转，不需要再点第二次。需要更早历史时也会先短暂等待再自动翻页；连续点击时以最后一次为准。
+- **蓝条与命中段落对齐**：落点蓝条现在覆盖整个渲染块（段落、列表、表格、代码块），不会只盖住第一行；长消息的落地校正只围绕命中的段落或命中词，不再把视图推到偏离命中的位置。平滑滚动完成前也不再抢着校正。
+- **多命中时可以选中具体那一处**：同一段有多个命中时，可以直接点击结果片段里对应的命中词；跳转后选中的命中显示为蓝色，其余命中保持黄色，结果片段里选中的那一处也同步变蓝。点击整行或按回车时默认选中第一处。
+- **结果片段改为可读纯文本**：去掉标题、列表、引用、代码围栏、表格分隔线、加粗和行内代码等 Markdown 标记；列表与代码里的文字仍然显示并参与搜索。标题、列表项和表格行也能准确匹配到渲染后的对话段落。
+- **跳转箭头更淡**：结果行末尾的跳转箭头默认使用低对比度并降低不透明度，鼠标悬停或键盘聚焦时才恢复主题蓝色。
+
+**English**
+
+- **The first click now lands**: when a conversation-search result is already visible but its message row is still rendering, the click no longer looks ignored. The row stays selected and “Locating and jumping…” stays up; the jump completes automatically as soon as the row appears, with no second click needed. When older history is needed, the plugin briefly waits for the row before paging; a newer click replaces any pending jump.
+- **The blue rail follows the hit paragraph**: the landing rail now covers the whole rendered block (paragraph, list, table, code block) instead of just the first line. Long messages no longer have their correction pass centred on the whole message and scroll away from the hit; centring waits for the smooth scroll to finish.
+- **Choose the exact match in a multi-hit paragraph**: each highlighted occurrence in a result snippet is clickable. After the jump the chosen occurrence is blue while the others stay amber, and the selected mark in the snippet turns blue as well. Clicking the row background or pressing Enter selects the first occurrence.
+- **Readable plain-text snippets**: Markdown markers for headings, lists, quotes, code fences, table separators, bold and inline code are removed from snippets; text inside lists and code blocks stays visible and searchable. Headings, list items and table rows also match their rendered paragraph correctly.
+- **Lighter jump arrows**: the arrow at the end of each result uses a low-contrast colour and reduced opacity by default, turning brand blue only on hover or keyboard focus.
+
 ## 1.3.2
 
 - **后台索引常驻**：DSH 启动约 1.5 秒后先预热一次；之后每 15 秒做一次轻量检查，索引超过 30 秒就在后台自动刷新。第一次打开搜索通常已就绪。搜索与后台刷新共用同一次构建，不会重复计算；新消息会立即参与搜索，不用等后台那一轮。
