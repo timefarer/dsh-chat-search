@@ -12,7 +12,7 @@ on the highlighted words. Results expand as session → question → paragraph.
 The default window is the last 14 days and the latest 30 turns of each session. Both can be changed on
 the plugin page or set to unlimited.
 
-> Status: 1.3.2, verified on DSH 0.3.0-rc.1; targets DSH ≥ 0.2.0-rc.1. Best effort — the plugin uses a
+> Status: 1.3.3, verified on DSH 0.3.0-rc.1; targets DSH ≥ 0.2.0-rc.1. Best effort — the plugin uses a
 > few undocumented DOM anchors and client services, so a future DSH release may break it; fixes follow quickly.
 
 ## Where it is
