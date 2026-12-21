@@ -1423,28 +1423,36 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function rangeFromLooseMap(built, loose, startAt, length) {
+      const startOrig = loose.map[startAt]
+      const endOrig = loose.map[startAt + length - 1]
+      if (startOrig === undefined || endOrig === undefined) return null
+      return rangeFromTextMap(built, startOrig, endOrig - startOrig + 1)
+    }
+
     /** Resolve the clicked occurrence to a DOM range inside the rendered message row. */
     function hitFocusRange(row, focus, anchor, words) {
       if (focus === null || focus === undefined || typeof focus.hitText !== 'string' || focus.hitText === '') return null
       const built = normalizedTextMap(row)
       if (built === null || built.text === '' || typeof document.createRange !== 'function') return null
-      const lower = built.text.toLowerCase()
+      const loose = looseMap(built.text)
+      if (loose.text === '') return null
       const hit = normalizeAnchor(focus.hitText)
       /* A snippet may put an ellipsis at its cut edge; the rendered paragraph has no such char. */
       const context = normalizeAnchor(focus.context).replace(/…/g, '')
       let from = 0
       const paragraph = normalizeAnchor(anchor)
       if (paragraph !== '') {
-        const at = lower.indexOf(paragraph)
+        const at = loose.text.indexOf(paragraph)
         if (at >= 0) from = at
       }
       if (hit !== '' && context !== '') {
         let hitAt = context.indexOf(hit, Math.max(0, (focus.beforeLength || 0) - 2))
         if (hitAt < 0) hitAt = context.indexOf(hit)
-        let at = hitAt < 0 ? -1 : lower.indexOf(context, from)
-        if (at < 0) at = hitAt < 0 ? -1 : lower.indexOf(context)
+        let at = hitAt < 0 ? -1 : loose.text.indexOf(context, from)
+        if (at < 0) at = hitAt < 0 ? -1 : loose.text.indexOf(context)
         if (at >= 0) {
-          const byContext = rangeFromTextMap(built, at + hitAt, hit.length)
+          const byContext = rangeFromLooseMap(built, loose, at + hitAt, hit.length)
           if (byContext !== null) return byContext
         }
       }
@@ -1454,11 +1462,12 @@ window.__ModuleLoader__.load({
       if (!Array.isArray(words) || words.length === 0) return null
       const spots = []
       for (const word of words) {
-        if (typeof word !== 'string' || word === '') continue
-        let at = lower.indexOf(word, from)
+        const needle = looseText(word)
+        if (needle === '') continue
+        let at = loose.text.indexOf(needle, from)
         while (at >= 0 && spots.length < 120) {
-          spots.push([at, at + word.length])
-          at = lower.indexOf(word, at + word.length)
+          spots.push([at, at + needle.length])
+          at = loose.text.indexOf(needle, at + needle.length)
         }
       }
       if (spots.length === 0) return null
@@ -1471,7 +1480,7 @@ window.__ModuleLoader__.load({
       }
       const wanted = merged[typeof focus.index === 'number' ? focus.index : 0]
       if (wanted === undefined) return null
-      return rangeFromTextMap(built, wanted[0], wanted[1] - wanted[0])
+      return rangeFromLooseMap(built, loose, wanted[0], wanted[1] - wanted[0])
     }
 
     /** A one-line question preview for a group header. */
@@ -2204,20 +2213,23 @@ window.__ModuleLoader__.load({
       if (needle === '') return null
       const built = normalizedTextMap(row)
       if (built === null || built.map.length === 0) return null
-      const lowered = built.text.toLowerCase()
+      const loose = looseMap(built.text)
       /* A long anchor can still miss when the renderer drops more than inline markers (a link
          target, an emoji shortcode): fall back to a shorter prefix of the same paragraph. */
-      let at = lowered.indexOf(needle)
+      let at = loose.text.indexOf(needle)
       let length = needle.length
       for (const cut of [120, 80, 50, 30]) {
         if (at >= 0) break
         if (needle.length <= cut) continue
-        at = lowered.indexOf(needle.slice(0, cut))
+        at = loose.text.indexOf(needle.slice(0, cut))
         length = cut
       }
       if (at < 0) return null
-      const start = built.map[at]
-      const end = built.map[Math.min(built.map.length - 1, at + length - 1)]
+      const startAt = loose.map[at]
+      const endAt = loose.map[Math.min(loose.map.length - 1, at + length - 1)]
+      if (startAt === undefined || endAt === undefined) return null
+      const start = built.map[startAt]
+      const end = built.map[endAt]
       if (start === undefined || end === undefined) return null
       try {
         const range = document.createRange()
@@ -3094,14 +3106,54 @@ window.__ModuleLoader__.load({
       const role = roleOf(node)
       /* Collapse whitespace exactly like the Host does when it builds the anchor, otherwise a
          multi-line paragraph never matches its own copied text. */
-      const text = role === null ? '' : stripInlineMarkdown(textOfNode(node, role).text).toLowerCase().replace(/\s+/g, ' ').trim()
+      const text = role === null ? '' : normalizeAnchor(textOfNode(node, role).text)
       nodeTextCache.set(node, text)
       return text
     }
 
     function normalizeAnchor(value) {
       if (value === undefined || value === null) return ''
-      return stripInlineMarkdown(String(value)).toLowerCase().replace(/\s+/g, ' ').trim()
+      return looseText(stripInlineMarkdown(String(value)))
+    }
+
+    /**
+     * Markup-insensitive text with a map back to the original offsets. Raw message paragraphs
+     * collapse list items onto one line ("； - 下一项"), while the rendered DOM has no dashes;
+     * loose comparison drops bullet dashes, table pipes and inline markers from both sides.
+     */
+    function looseMap(value) {
+      const chars = String(value)
+      let text = ''
+      const map = []
+      for (let i = 0; i < chars.length; i += 1) {
+        const ch = chars[i]
+        /* Whitespace is dropped entirely: raw paragraphs keep the spaces around collapsed
+           list items, while rendered <li> elements are adjacent without any whitespace node. */
+        if (/\s/.test(ch)) continue
+        if ('`*_~#|'.includes(ch)) continue
+        if (
+          (ch === '-' || ch === '+') &&
+          (i === 0 || /\s/.test(chars[i - 1])) &&
+          (i + 1 >= chars.length || /\s/.test(chars[i + 1]))
+        ) {
+          continue
+        }
+        if (/[0-9]/.test(ch) && (i === 0 || /\s/.test(chars[i - 1]))) {
+          let end = i
+          while (end < chars.length && /[0-9]/.test(chars[end])) end += 1
+          if ((chars[end] === '.' || chars[end] === ')') && (end + 1 >= chars.length || /\s/.test(chars[end + 1]))) {
+            i = end
+            continue
+          }
+        }
+        text += ch.toLowerCase()
+        map.push(i)
+      }
+      return { text, map }
+    }
+
+    function looseText(value) {
+      return looseMap(value).text
     }
 
     /**
