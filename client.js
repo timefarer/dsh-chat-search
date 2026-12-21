@@ -227,6 +227,7 @@ window.__ModuleLoader__.load({
       'global.refreshingHint': '正在建立索引…',
       'jump.label': '跳转',
       'jump.paraHint': '跳到这一段并高亮命中内容',
+      'jump.hitHint': '定位到这一处命中',
       'file.only': '文件',
       'global.refresh': '刷新索引',
       'global.widen': '在全部范围中搜索',
@@ -366,6 +367,7 @@ window.__ModuleLoader__.load({
       'global.refreshingHint': 'Building the index…',
       'jump.label': 'Jump',
       'jump.paraHint': 'Jump to this paragraph and highlight the match',
+      'jump.hitHint': 'Jump to this match',
       'file.only': 'File',
       'global.refresh': 'Refresh index',
       'global.widen': 'Search all scopes',
@@ -477,8 +479,8 @@ window.__ModuleLoader__.load({
       '.dsh-cg-scope[aria-checked="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);background:rgba(74,144,255,.12);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
       '.dsh-cg-body{flex:1;min-height:0;overflow-y:auto;width:100%;max-width:1080px;margin:0 auto;padding:6px 32px 48px;box-sizing:border-box}',
       '.dsh-cg-stats{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 2px;color:var(--dsw-alias-label-secondary);font-size:12px}',
-      '.dsh-cg-go{margin-left:auto;display:inline-flex;align-items:center;color:var(--dsw-alias-label-secondary);transition:color .12s}',
-      '.dsh-cg-para:hover .dsh-cg-go,.dsh-cg-para:focus-visible .dsh-cg-go{color:var(--dsw-alias-brand-primary)}',
+      '.dsh-cg-go{margin-left:auto;display:inline-flex;align-items:center;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary));opacity:.52;transition:color .12s,opacity .12s}',
+      '.dsh-cg-para:hover .dsh-cg-go,.dsh-cg-para:focus-visible .dsh-cg-go{color:var(--dsw-alias-brand-primary);opacity:1}',
       '.dsh-cg-go svg,.dsh-csearch-go svg{display:block}',
       '.dsh-cg-jump-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;height:22px;padding:0 6px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer}',
       '.dsh-cg-jump-btn:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}',
@@ -671,9 +673,11 @@ window.__ModuleLoader__.load({
       '.dsh-csearch-files{display:flex;flex-wrap:wrap;gap:4px}',
       '.dsh-csearch-file{max-width:100%;padding:1px 7px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;color:var(--dsw-alias-label-secondary);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '::highlight(dsh-chat-search){background-color:rgba(255,199,0,.5);color:inherit}',
+      '::highlight(dsh-chat-search-selected){background-color:rgba(74,144,255,.38);color:inherit}',
       '.dsh-csearch-rail{position:fixed;width:3px;border-radius:2px;background:rgba(74,144,255,.7);box-shadow:0 0 6px rgba(74,144,255,.45);pointer-events:none;z-index:60}',
       '.dsh-csearch-highlight-layer{position:fixed;inset:0;z-index:900;pointer-events:none;overflow:hidden}',
       '.dsh-csearch-highlight{position:absolute;border-radius:2px;background:rgba(255,199,0,.5)}',
+      '.dsh-csearch-highlight--selected{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.35)}',
       '.dsh-csearch-results{display:flex;flex-direction:column;gap:2px}',
       '.dsh-csearch-results[data-loading="true"]{opacity:.6}',
       '.dsh-csearch-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 8px;color:var(--dsw-alias-label-secondary);font-size:11px}',
@@ -688,13 +692,16 @@ window.__ModuleLoader__.load({
       '.dsh-csearch-item--picked{background:rgba(74,144,255,.14);border-color:var(--dsw-alias-brand-primary);box-shadow:inset 3px 0 0 var(--dsw-alias-brand-primary)}',
       /* Hovering the picked row must not wipe its marker: it is the same row, slightly stronger. */
       '.dsh-csearch-item--picked:hover{background:rgba(74,144,255,.2);border-color:var(--dsw-alias-brand-primary)}',
-      '.dsh-csearch-go{margin-left:auto;display:inline-flex;align-items:center;color:var(--dsw-alias-label-secondary);transition:color .12s}',
-      '.dsh-csearch-item:hover .dsh-csearch-go,.dsh-csearch-item:focus-visible .dsh-csearch-go{color:var(--dsw-alias-brand-primary)}',
+      '.dsh-csearch-go{margin-left:auto;display:inline-flex;align-items:center;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary));opacity:.52;transition:color .12s,opacity .12s}',
+      '.dsh-csearch-item:hover .dsh-csearch-go,.dsh-csearch-item:focus-visible .dsh-csearch-go{color:var(--dsw-alias-brand-primary);opacity:1}',
       '.dsh-csearch-item:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}',
       '.dsh-csearch-meta{display:flex;align-items:center;gap:6px;color:var(--dsw-alias-label-secondary);font-size:11px}',
       '.dsh-csearch-hits{padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary)}',
       '.dsh-csearch-snippet{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.6;font-size:13px}',
       '.dsh-csearch-group mark,.dsh-csearch-snippet mark{padding:0 1px;border-radius:2px;background:rgba(255,199,0,.45);color:inherit}',
+      '.dsh-csearch-snippet mark.dsh-csearch-hitmark{cursor:pointer;transition:background-color .12s ease,box-shadow .12s ease}',
+      '.dsh-csearch-snippet mark.dsh-csearch-hitmark:hover{background:rgba(74,144,255,.24);box-shadow:0 0 0 1px rgba(74,144,255,.35)}',
+      '.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked,.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked:hover{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.45);color:inherit}',
       /* The jump indicator: centred and non-blocking, so a click is always acknowledged. */
       '.dsh-cg-jump{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);z-index:2000;display:flex;align-items:center;gap:12px;max-width:min(560px,90vw);padding:12px 18px;border:.5px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-overlay);box-shadow:0 18px 48px rgba(0,0,0,.2);cursor:progress;pointer-events:none;animation:dsh-cg-mask-in .14s ease-out}',
       '.dsh-cg-mask-text{display:flex;flex-direction:column;gap:2px;min-width:0}',
@@ -1361,6 +1368,82 @@ window.__ModuleLoader__.load({
       return out
     }
 
+    /** Stable identity of one result row (local and Host rows both carry key + paragraph index). */
+    function itemRowId(item) {
+      if (item === null || item === undefined) return ''
+      return String(item.key || '') + ':' + String(item.index === undefined ? '' : item.index)
+    }
+
+    /**
+     * The text context around one clicked keyword occurrence in a result snippet.
+     * Carrying this context into the landing lets the conversation highlight the SAME occurrence
+     * even when a paragraph contains the keyword several times.
+     */
+    function hitFocusOf(item, hitIndex) {
+      if (item === null || item === undefined || item.kind === 'file' || !Array.isArray(item.segments)) return null
+      const wanted = typeof hitIndex === 'number' && hitIndex >= 0 ? hitIndex : 0
+      let cursor = 0
+      let seen = -1
+      let start = -1
+      let end = -1
+      for (const segment of item.segments) {
+        const text = String(segment.text || '')
+        if (segment.hit) {
+          seen += 1
+          if (seen === wanted) {
+            start = cursor
+            end = cursor + text.length
+            break
+          }
+        }
+        cursor += text.length
+      }
+      if (start < 0 || end <= start) return null
+      const full = item.segments.map((segment) => String(segment.text || '')).join('')
+      return {
+        index: wanted,
+        context: full.slice(Math.max(0, start - 28), Math.min(full.length, end + 28)),
+        hitText: full.slice(start, end),
+        beforeLength: normalizeAnchor(full.slice(Math.max(0, start - 28), start)).length,
+      }
+    }
+
+    /** Resolve the clicked occurrence to a DOM range inside the rendered message row. */
+    function hitFocusRange(row, focus, anchor) {
+      if (focus === null || focus === undefined || typeof focus.hitText !== 'string' || focus.hitText === '') return null
+      const built = normalizedTextMap(row)
+      if (built === null || built.text === '' || typeof document.createRange !== 'function') return null
+      const lower = built.text.toLowerCase()
+      const hit = normalizeAnchor(focus.hitText)
+      /* A snippet may put an ellipsis at its cut edge; the rendered paragraph has no such char. */
+      const context = normalizeAnchor(focus.context).replace(/…/g, '')
+      if (hit === '' || context === '') return null
+      let hitAt = context.indexOf(hit, Math.max(0, (focus.beforeLength || 0) - 2))
+      if (hitAt < 0) hitAt = context.indexOf(hit)
+      if (hitAt < 0) return null
+      let from = 0
+      const paragraph = normalizeAnchor(anchor)
+      if (paragraph !== '') {
+        const at = lower.indexOf(paragraph)
+        if (at >= 0) from = at
+      }
+      let at = context === '' ? -1 : lower.indexOf(context, from)
+      if (at < 0 && context !== '') at = lower.indexOf(context)
+      if (at < 0) return null
+      const startAt = at + hitAt
+      const startEntry = built.map[startAt]
+      const endEntry = built.map[startAt + hit.length - 1]
+      if (startEntry === undefined || endEntry === undefined) return null
+      try {
+        const range = document.createRange()
+        range.setStart(startEntry.node, startEntry.offset)
+        range.setEnd(endEntry.node, endEntry.offset + 1)
+        return range
+      } catch (error) {
+        return null
+      }
+    }
+
     /** A one-line question preview for a group header. */
     function previewLine(text) {
       const normalized = text.replace(/\s+/g, ' ').trim()
@@ -1681,6 +1764,8 @@ window.__ModuleLoader__.load({
     let railViewportHandler = null
     /** Set as soon as the reader scrolls after a jump: the replays must stop moving the view. */
     let userScrolledSinceJump = false
+    /** Every new jump retires the timers of the jump before it. */
+    let jumpSerial = 0
 
     /** Draw (or move) the left rail next to the landed paragraph. */
     function paintRail(row, range) {
@@ -1837,13 +1922,34 @@ window.__ModuleLoader__.load({
       return applyNativeHighlight(ranges) ? ranges.length : 0
     }
 
+    function nativeHighlightsAvailable() {
+      return (
+        typeof Highlight !== 'undefined' &&
+        typeof CSS !== 'undefined' &&
+        CSS !== null &&
+        Boolean(CSS.highlights) &&
+        typeof CSS.highlights.set === 'function'
+      )
+    }
+
     /** Native text highlight: the browser-find look, anchored to the text so it scrolls with it. */
     function applyNativeHighlight(ranges) {
       if (ranges.length === 0) return false
-      if (typeof Highlight === 'undefined') return false
-      if (typeof CSS === 'undefined' || !CSS || !CSS.highlights || typeof CSS.highlights.set !== 'function') return false
+      if (!nativeHighlightsAvailable()) return false
       try {
         CSS.highlights.set(HIGHLIGHT, new Highlight(...ranges))
+        return true
+      } catch (error) {
+        return false
+      }
+    }
+
+    /** One chosen occurrence gets its own highlight layer (blue), on top of the yellow hits. */
+    function applyNativeSelection(range) {
+      if (range === null || range === undefined) return false
+      if (!nativeHighlightsAvailable()) return false
+      try {
+        CSS.highlights.set(SELECTED, new Highlight(range))
         return true
       } catch (error) {
         return false
@@ -1973,9 +2079,10 @@ window.__ModuleLoader__.load({
     }
 
     /** Fallback marker for a build without the Custom Highlight API: boxes that follow scrolling. */
-    function paintOverlay(ranges, scroller) {
+    function paintOverlay(ranges, scroller, selectedRange) {
       detachOverlay()
-      if (ranges.length === 0) return
+      const all = selectedRange !== null && selectedRange !== undefined ? ranges.concat([selectedRange]) : ranges
+      if (all.length === 0) return
       if (typeof document === 'undefined' || !document.body) return
       let layer
       try {
@@ -1985,9 +2092,11 @@ window.__ModuleLoader__.load({
       } catch (error) {
         return
       }
-      for (const range of ranges.slice(0, 40)) {
+      const shown = all.slice(0, 40)
+      for (const range of shown) {
         const box = document.createElement('span')
-        box.className = 'dsh-csearch-highlight'
+        box.className =
+          range === selectedRange ? 'dsh-csearch-highlight dsh-csearch-highlight--selected' : 'dsh-csearch-highlight'
         layer.appendChild(box)
         highlightBoxes.push(box)
         highlightRanges.push(range)
@@ -2112,9 +2221,13 @@ window.__ModuleLoader__.load({
         clearSelection()
         return false
       }
+      const same = selectedRow === row && selectedAnchor === wanted
+      /* Keep the paragraph we already matched while a re-render settles. Re-running the text
+         search on every replay could pick a different paragraph when anchors share a prefix,
+         which is what made the blue rail and the highlighted paragraph jump around. */
+      const range = same && rangeAlive(selectedRange) ? selectedRange : paragraphRange(row, wanted)
       selectedAnchor = wanted
       selectedRow = row
-      const range = paragraphRange(row, wanted)
       paintRail(row, range)
       return range !== null
     }
@@ -2127,7 +2240,19 @@ window.__ModuleLoader__.load({
     }
 
     /** The ranges painted last, so a replay can tell "still valid" from "a re-render killed them". */
-    let lastPaint = { key: '', ranges: [], anchor: '' }
+    let lastPaint = { key: '', ranges: [], anchor: '', focus: null }
+
+    function rangeAlive(range) {
+      if (range === null || range === undefined) return false
+      try {
+        const node = range.startContainer
+        if (node === null || node === undefined || node.isConnected === false) return false
+        const rect = range.getBoundingClientRect()
+        return rect !== null && rect !== undefined && rect.height >= 1
+      } catch (error) {
+        return false
+      }
+    }
 
     function rangesAlive(ranges) {
       if (ranges.length === 0) return false
@@ -2146,15 +2271,44 @@ window.__ModuleLoader__.load({
      * Registration order is the paint order of Custom Highlights, so the amber words stay
      * readable instead of being tinted by an earlier layer.
      */
-    function paintHighlight(row, words, scroller, anchor) {
+    function sameRange(left, right) {
+      try {
+        return (
+          left.compareBoundaryPoints(Range.START_TO_START, right) === 0 &&
+          left.compareBoundaryPoints(Range.END_TO_END, right) === 0
+        )
+      } catch (error) {
+        return false
+      }
+    }
+
+    function paintHighlight(row, words, scroller, anchor, focus) {
       paintSelection(row, anchor)
       const ranges = wordRanges(row, words)
-      /* An empty word list must retire the previous keyword marker instead of leaving it behind. */
-      if (ranges.length === 0) clearNativeHighlight()
-      const native = applyNativeHighlight(ranges)
-      if (native) detachOverlay()
-      else paintOverlay(ranges, scroller)
-      debugLog('highlight', { ranges: ranges.length, native, selected: selectedRange !== null })
+      const selected = focus !== null && focus !== undefined ? hitFocusRange(row, focus, anchor) : null
+      const others = selected === null ? ranges : ranges.filter((range) => !sameRange(range, selected))
+      let native = nativeHighlightsAvailable()
+      if (native) {
+        /* The chosen occurrence leaves the amber layer and gets its own blue layer. */
+        if (others.length === 0) clearNativeHighlight()
+        else native = applyNativeHighlight(others)
+        if (selected !== null) {
+          if (!applyNativeSelection(selected)) {
+            native = false
+            clearNativeSelection()
+          }
+        } else {
+          clearNativeSelection()
+        }
+        if (native) detachOverlay()
+        else paintOverlay(others, scroller, selected)
+      } else {
+        /* An empty word list must retire the previous keyword marker instead of leaving it behind. */
+        clearNativeHighlight()
+        clearNativeSelection()
+        paintOverlay(others, scroller, selected)
+      }
+      debugLog('highlight', { ranges: ranges.length, native, selected: selected !== null, focused: focus !== null && focus !== undefined })
       return ranges
     }
 
@@ -2202,11 +2356,11 @@ window.__ModuleLoader__.load({
     }
 
     /** Scroll and mark one row at its CURRENT position. */
-    function scrollAndPaint(row, words, anchor) {
+    function scrollAndPaint(row, words, anchor, hitFocus) {
       const scroller = conversationScrollerOf(row)
       const before = scroller === null ? null : scroller.scrollTop
       const released = pauseTailFollow(scroller)
-      const ranges = paintHighlight(row, words, scroller, anchor)
+      const ranges = paintHighlight(row, words, scroller, anchor, hitFocus)
       /* Centre on the paragraph itself, not on the first keyword: a target that is already on
          screen must still move to the middle, which is what "jump" means to a reader. */
       const paragraph = typeof anchor === 'string' ? paragraphRange(row, anchor) : null
@@ -2252,7 +2406,12 @@ window.__ModuleLoader__.load({
     function reassertLanding(row, anchor, delay) {
       if (row === undefined || row === null) return false
       const scroller = conversationScrollerOf(row)
-      const range = typeof anchor === 'string' && anchor !== '' ? paragraphRange(row, anchor) : null
+      const range =
+        selectedRow === row && rangeAlive(selectedRange)
+          ? selectedRange
+          : typeof anchor === 'string' && anchor !== ''
+            ? paragraphRange(row, anchor)
+            : null
       const rect = range !== null ? range.getBoundingClientRect() : row.getBoundingClientRect()
       if (scroller === null || rect === null || rect.height < 1) return false
       const box = scroller.getBoundingClientRect()
@@ -2279,7 +2438,8 @@ window.__ModuleLoader__.load({
     }
 
     /** Scroll the conversation to one message, mark the paragraph and the matched words. */
-    function jumpToNode(nodeKey, words, anchor, retried) {
+    function jumpToNode(nodeKey, words, anchor, retried, focus) {
+      const serial = ++jumpSerial
       let row = rowsOf(nodeKey)[0]
       if (row === undefined) {
         /* A collapsed fold leaves the row in the DOM but zero-height. Open it, then retry once:
@@ -2291,7 +2451,9 @@ window.__ModuleLoader__.load({
           } catch (error) {
             /* The retry below still measures the row. */
           }
-          setTimeout(() => jumpToNode(nodeKey, words, anchor, true), 80)
+          setTimeout(() => {
+            if (serial === jumpSerial) jumpToNode(nodeKey, words, anchor, true, focus)
+          }, 80)
           return true
         }
         if (hidden === undefined) {
@@ -2301,20 +2463,20 @@ window.__ModuleLoader__.load({
         /* Last resort: paint on the hidden row; scrollIntoView still brings it into view. */
         row = hidden
       }
-      lastPaint = { key: nodeKey, ranges: scrollAndPaint(row, words, anchor), anchor }
+      lastPaint = { key: nodeKey, ranges: scrollAndPaint(row, words, anchor, focus), anchor, focus: focus || null }
       /* Click (or panel pick) to a visible landing marker: the number performance work must move. */
       jumpTiming.lastMs = Date.now() - (jumpTiming.requestedAt === 0 ? Date.now() : jumpTiming.requestedAt)
       jumpTiming.requestedAt = 0
       debugLog('jump: landed', { jumpMs: jumpTiming.lastMs })
       userScrolledSinceJump = false
-      replayLanding(nodeKey, words, anchor)
+      replayLanding(nodeKey, words, anchor, focus || null, serial)
       /* Late reflow (tail follow, a fold opening, a resize) can undo the smooth scroll; verify the
          landing a few times and correct it instantly while the reader has not taken over.
          The first search after a restart also races the host's saved-position restore, which lands
          after history loads: keep checking for three seconds so that restore cannot win. */
       for (const delay of [260, 600, 1000, 1500, 2200, 3000]) {
         setTimeout(() => {
-          if (userScrolledSinceJump) return
+          if (serial !== jumpSerial || userScrolledSinceJump) return
           const again = rowsOf(nodeKey)[0]
           if (again !== undefined) reassertLanding(again, anchor, delay)
         }, delay)
@@ -2332,12 +2494,17 @@ window.__ModuleLoader__.load({
     function correctCenter(row, anchor) {
       const scroller = conversationScrollerOf(row)
       if (scroller === null) return
-      const range = typeof anchor === 'string' && anchor !== '' ? paragraphRange(row, anchor) : null
+      const range =
+        selectedRow === row && rangeAlive(selectedRange)
+          ? selectedRange
+          : typeof anchor === 'string' && anchor !== ''
+            ? paragraphRange(row, anchor)
+            : null
       const rect = range !== null ? range.getBoundingClientRect() : row.getBoundingClientRect()
       if (rect === null || rect.height < 1) return
       const box = scroller.getBoundingClientRect()
       const delta = (rect.top - box.top) - (scroller.clientHeight - rect.height) / 2
-      if (Math.abs(delta) < 4) return
+      if (Math.abs(delta) < 12) return
       try {
         scroller.scrollTop = scroller.scrollTop + delta
       } catch (error) {
@@ -2352,26 +2519,26 @@ window.__ModuleLoader__.load({
      * a healthy highlight is what made it look like it was flashing, and re-scrolling on every
      * pass made the page bounce.
      */
-    function replayLanding(nodeKey, words, anchor) {
+    function replayLanding(nodeKey, words, anchor, focus, serial) {
       for (const delay of [120, 400, 900, 1500]) {
         setTimeout(() => {
           /* Once the reader scrolls, the jump is theirs: no more repaints and no re-centring. */
-          if (userScrolledSinceJump) return
+          if (serial !== jumpSerial || userScrolledSinceJump) return
           const rows = rowsOf(nodeKey)
           const row = rows[0]
           if (row === undefined) return
           if (lastPaint.key !== nodeKey || !rangesAlive(lastPaint.ranges)) {
             /* Only the first pass scrolls; later passes exist for the marker alone. */
-            const ranges = paintHighlight(row, words, conversationScrollerOf(row), anchor)
-            lastPaint = { key: nodeKey, ranges, anchor }
+            const ranges = paintHighlight(row, words, conversationScrollerOf(row), anchor, focus)
+            lastPaint = { key: nodeKey, ranges, anchor, focus }
             return
           }
-          /* The rail can be swept by the query effect that a mirrored search triggers right after
-             the jump; re-assert it on every pass so it cannot stay missing. */
-          paintSelection(row, anchor)
+          /* Only rebuild the rail when its range actually died. Repainting a healthy selection
+             on every pass made the rail flicker and could move it to another paragraph. */
+          if (selectedRow !== row || !rangeAlive(selectedRange)) paintSelection(row, anchor)
           /* Opening the panel reflows the middle column, so the target drifts after the smooth
-             scroll ends. Correct the residual offset without animating it. */
-          correctCenter(row, anchor)
+             scroll ends. Let the first 120 ms pass finish the animation; only correct afterwards. */
+          if (delay >= 400) correctCenter(row, anchor)
         }, delay)
       }
     }
@@ -2923,6 +3090,7 @@ window.__ModuleLoader__.load({
         words: jump.words,
         anchor: typeof jump.anchor === 'string' ? jump.anchor : '',
         paragraph: typeof jump.paragraph === 'string' ? jump.paragraph : '',
+        hit: jump.hit === undefined || jump.hit === null ? null : jump.hit,
         turn: typeof jump.turn === 'number' ? jump.turn : undefined,
         tries: 0,
         /* Host paging requests for this click are capped so a refusing Session cannot fan out. */
@@ -3012,10 +3180,30 @@ window.__ModuleLoader__.load({
     }
 
     /** Render one segmented text run list, marking the matched runs. */
-    function markSegments(segments) {
-      return segments.map((segment, index) =>
-        segment.hit ? h('mark', { key: index }, segment.text) : h('span', { key: index }, segment.text),
-      )
+    function markSegments(segments, options) {
+      const onHit = options !== undefined && options !== null && typeof options.onHit === 'function' ? options.onHit : null
+      const selectedHit = options !== undefined && options !== null && typeof options.selectedHit === 'number' ? options.selectedHit : -1
+      const hitTitle = options !== undefined && options !== null && typeof options.hitTitle === 'string' ? options.hitTitle : undefined
+      let hitIndex = -1
+      return segments.map((segment, index) => {
+        if (!segment.hit) return h('span', { key: index }, segment.text)
+        hitIndex += 1
+        if (onHit === null) return h('mark', { key: index }, segment.text)
+        const marked = hitIndex === selectedHit
+        return h(
+          'mark',
+          {
+            key: index,
+            className: marked ? 'dsh-csearch-hitmark dsh-csearch-hitmark--picked' : 'dsh-csearch-hitmark',
+            title: hitTitle,
+            onClick: (event) => {
+              event.stopPropagation()
+              onHit(hitIndex)
+            },
+          },
+          segment.text,
+        )
+      })
     }
 
     /** Move focus between the result rows of one panel; false when there is nowhere to go. */
@@ -3559,6 +3747,10 @@ window.__ModuleLoader__.load({
       const [scope, setScope] = useState('all')
       /* The row that was opened last (or that a global jump landed on): both lists mark it the same. */
       const [pickedAnchor, setPickedAnchor] = useState('')
+      const [pickedRow, setPickedRow] = useState('')
+      const [pickedHit, setPickedHit] = useState(-1)
+      /* Re-runs the pending-pick effect while a row is still being rendered or paged in. */
+      const [pickTick, setPickTick] = useState(0)
       const [results, setResults] = useState(EMPTY_RESULTS)
       /* Full-history rows from the Host corpus; fills the Turns the panel has not loaded. */
       const [hostExtra, setHostExtra] = useState(EMPTY_RESULTS)
@@ -3656,6 +3848,8 @@ window.__ModuleLoader__.load({
           if (request.filters !== null && request.filters !== undefined) setFilters(request.filters)
           /* The jump names the paragraph it landed on: mark that row once the results are in. */
           setPickedAnchor(typeof request.anchor === 'string' ? request.anchor : '')
+          setPickedRow('')
+          setPickedHit(-1)
         }
         apply(takePanelSearch(sessionId))
         return onPanelSearchRequest((target) => {
@@ -3668,6 +3862,11 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (lastQuery.current === query) return
         lastQuery.current = query
+        pendingPick.current = null
+        setLoadingTarget('')
+        setPickedAnchor('')
+        setPickedRow('')
+        setPickedHit(-1)
         clearHighlight()
       }, [query])
       useEffect(() => () => clearHighlight(), [])
@@ -3719,8 +3918,10 @@ window.__ModuleLoader__.load({
             const local = searchConversation(order, nodeStore, trimmed, filters, scope)
             setResults(local)
             setError('')
-            /* Search itself marks the hits; clicking a result still narrows it to that paragraph. */
-            if (local.matches > 0) highlightEverywhere(normalizeWords(trimmed))
+            /* Search itself marks the hits; clicking a result still narrows it to that paragraph.
+               Once a result is picked, keep that row's landing marker intact while streaming
+               re-renders the list: repainting every visible hit is what made it blink. */
+            if (local.matches > 0 && selectedAnchor === '') highlightEverywhere(normalizeWords(trimmed))
             /* Older Turns that were never paged in come from the Host corpus instead of the UI
                history API, so an unavailable changes.summary no longer hides results. */
             fetchSessionSearch(trimmed, scope, filters, sessionId).then(
@@ -3805,7 +4006,15 @@ window.__ModuleLoader__.load({
       const panelJump = useRef(false)
 
       const onPick = useCallback(
-        (item, words) => {
+        (item, words, hitIndex) => {
+          const wantedHit = typeof hitIndex === 'number' && hitIndex >= 0 ? hitIndex : 0
+          const focus = hitFocusOf(item, wantedHit)
+          const rowId = itemRowId(item)
+          const markPicked = () => {
+            setPickedAnchor(item.kind === 'file' ? '' : item.anchor || '')
+            setPickedRow(item.kind === 'file' ? '' : rowId)
+            setPickedHit(item.kind === 'file' ? -1 : wantedHit)
+          }
           /* Rows that only exist in the Host corpus have no rendered node yet. Ask the Host for
              that history and let the jump runner land when the row appears; if it cannot, the
              runner gives up and the reader keeps the message below. */
@@ -3816,12 +4025,14 @@ window.__ModuleLoader__.load({
             }
             if (typeof item.seq === 'number' && typeof requestThroughSeq === 'function') {
               panelJump.current = true
+              markPicked()
               requestJump(sessionId, {
                 seq: item.seq,
                 kind: 'paragraph',
                 words,
                 anchor: item.anchor || '',
                 paragraph: item.anchor || '',
+                hit: focus,
               })
               requestThroughSeq(item.seq)
               /* The jump runner owns this row; the pending-pick effect below would page older
@@ -3833,28 +4044,35 @@ window.__ModuleLoader__.load({
             setError(t('jump.unloaded'))
             return
           }
-          if (jumpToNode(item.key, words, item.anchor)) {
+          if (jumpToNode(item.key, words, item.anchor, false, focus)) {
             pendingPick.current = null
             setLoadingTarget('')
             setError('')
-            setPickedAnchor(item.kind === 'file' ? '' : item.anchor)
+            markPicked()
             return
           }
           if (historyBroken) {
             setError(t('history.broken'))
             return
           }
-          if (!hasMore) {
-            setError(t('jump.missing'))
-            return
-          }
-          /* The row is outside the loaded window: page older history in until it appears.
-             This is the only path that loads history now — typing never scrolls the conversation. */
+          /* The result can already be in the list while its message row is still mounting (the
+             host renders long logs incrementally). Wait briefly for that row before asking for
+             older history or reporting that the message is unavailable; otherwise a first click
+             looks ignored and only the second click, after the row exists, lands. */
           pagesRequested.current = 0
           pageProbe.current = { pending: false, rows: 0 }
-          pendingPick.current = { item, words, tries: 0 }
+          pendingPick.current = {
+            item,
+            words,
+            hitIndex: wantedHit,
+            hitFocus: focus,
+            tries: 0,
+            waitUntil: Date.now() + (hasMore ? 500 : 1500),
+          }
+          markPicked()
           setLoadingTarget(item.key)
           setError('')
+          setPickTick((value) => value + 1)
         },
         [hasMore, t, historyBroken],
       )
@@ -3881,12 +4099,19 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const pending = pendingPick.current
         if (pending === null) return undefined
-        if (jumpToNode(pending.item.key, pending.words, pending.item.anchor)) {
+        if (jumpToNode(pending.item.key, pending.words, pending.item.anchor, false, pending.hitFocus || null)) {
           pendingPick.current = null
           setLoadingTarget('')
           setError('')
           setPickedAnchor(pending.item.kind === 'file' ? '' : pending.item.anchor)
+          setPickedRow(pending.item.kind === 'file' ? '' : itemRowId(pending.item))
+          setPickedHit(pending.item.kind === 'file' || typeof pending.hitIndex !== 'number' ? -1 : pending.hitIndex)
           return undefined
+        }
+        /* Give a row that is still rendering a short grace period before paging or giving up. */
+        if (typeof pending.waitUntil === 'number' && Date.now() < pending.waitUntil) {
+          const retry = setTimeout(() => setPickTick((value) => value + 1), 90)
+          return () => clearTimeout(retry)
         }
         if (historyBroken) {
           pendingPick.current = null
@@ -3929,7 +4154,7 @@ window.__ModuleLoader__.load({
           }
         }, LOAD_PAGE_DELAY_MS)
         return () => clearTimeout(timer)
-      }, [order, nodeStore, hasMore, loadingOlder, requestOlder, t, historyBroken, order.length])
+      }, [order, nodeStore, hasMore, loadingOlder, requestOlder, t, historyBroken, order.length, pickTick])
 
       const words = useMemo(() => normalizeWords(query), [query])
 
@@ -4010,7 +4235,9 @@ window.__ModuleLoader__.load({
                 ),
               ),
               group.items.map((item) => {
-                const picked = item.kind !== 'file' && anchorMatches(item.anchor, pickedAnchor)
+                const picked =
+                  item.kind !== 'file' &&
+                  (pickedRow !== '' ? pickedRow === itemRowId(item) : anchorMatches(item.anchor, pickedAnchor))
                 return h(
                   'button',
                   {
@@ -4041,7 +4268,15 @@ window.__ModuleLoader__.load({
                           h('span', { className: 'dsh-csearch-file', key: name, title: name }, markSegments(segmentsOf(name, words))),
                         ),
                       )
-                    : h('span', { className: 'dsh-csearch-snippet' }, markSegments(item.segments)),
+                    : h(
+                        'span',
+                        { className: 'dsh-csearch-snippet' },
+                        markSegments(item.segments, {
+                          onHit: (hit) => onPick(item, words, hit),
+                          selectedHit: picked ? pickedHit : -1,
+                          hitTitle: t('jump.hitHint'),
+                        }),
+                      ),
                 )
               }),
             ),
@@ -5198,7 +5433,7 @@ window.__ModuleLoader__.load({
           /* The nearest-node fallback is only safe once nothing older can still arrive. */
           const allowNearest = hasMoreRef.current === false || pending.tries > 20
           const target = resolveJump(orderRef.current, nodesRef.current, pending, allowNearest)
-          if (target !== null && jumpToNode(target.key, pending.words, pending.paragraph)) {
+          if (target !== null && jumpToNode(target.key, pending.words, pending.paragraph, false, pending.hit || null)) {
             finish(true)
             return
           }

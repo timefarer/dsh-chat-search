@@ -52,7 +52,9 @@ reply, paragraph and hit count.
   available. A custom range can end at “Today”; a fixed end already in the past is flagged with a
   “Set to today” button.
 - **Readable results**: each turn shows the question first, followed by the matching reply paragraphs.
-  One click lands on the paragraph and highlights the matched words.
+  One click lands on the paragraph and highlights the matched words. When a paragraph has several
+  matches, click the specific occurrence in the result snippet: after the jump it is highlighted in
+  blue while the others stay amber.
 - **Reliable jumps**: history not loaded in the UI is fetched on demand; a click sends at most 3 Host
   requests, and a failure is reported instead of retried forever.
 - **Chinese and English**, following the Host language; light and dark themes.
