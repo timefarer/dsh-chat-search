@@ -30,7 +30,6 @@
 
 ![会话搜索示例：当前对话中的命中结果](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/shot-panel.zh.png)
 
-> 截图来自真实界面；个人工作区、账号、费用与用量信息已移除。蓝色编号对应图下方的说明。
 
 ## 能做什么
 
