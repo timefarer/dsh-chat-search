@@ -300,6 +300,7 @@ const zh = {
   'global.clearRecent': '清除历史',
   'global.noRecent': '暂无搜索记录',
   'global.timeout': '检索超时，请重试',
+  'global.jumping': '正在打开会话并定位…',
   'global.coverage.excluded': '已排除 {count} 个子代理会话（可在插件设置中开启「包含子代理会话」）',
   'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与检索',
   'global.coverage.incompleteChars': '字符数达到上限：已索引 {indexed} / {eligible} 个会话，约覆盖 {used} / {budget} 字符',
@@ -919,6 +920,12 @@ check(
   findAllInClass(silentTree, 'dsh-cg-pulse').length === 0 && flatten(silentTree).join('|').includes('侧边栏'),
   flatten(silentTree).join('|').slice(-300),
 )
+const silentTreeView = findNode(silentTree, 'dsh-cg-tree')
+check(
+  'revalidation keeps the remembered results undimmed',
+  silentTreeView !== null && silentTreeView.props['data-loading'] === 'false',
+  silentTreeView === null ? 'no tree' : String(silentTreeView.props['data-loading']),
+)
 await new Promise((resolve) => setTimeout(resolve, 900))
 searchDelayMs = 0
 await settle('page-silent', page.Component, pageProps)
@@ -992,10 +999,17 @@ if (maskInput !== null) maskInput.props.onChange({ target: { value: '侧边栏' 
 maskPage = await settle('page-mask', page.Component, maskPageProps)
 const maskParagraph = findNode(maskPage, 'dsh-cg-para')
 if (maskParagraph !== null) maskParagraph.props.onClick()
+const maskPageAfterClick = await settle('page-mask', page.Component, maskPageProps)
+check('the page itself paints no second jump toast', findNode(maskPageAfterClick, 'dsh-cg-jump-hint') === null)
 maskTree = await settle('mask', overlay.Component, { t })
 const maskText = flatten(maskTree).join('|')
 check('the opening indicator says it is opening the session', maskText.includes('正在打开会话'), maskText)
-check('the jump indicator names the session', maskText.includes('侧边栏宽度调整'), maskText)
+check('the jump indicator keeps the session title as its tooltip', maskTree !== null && maskTree.props.title === '侧边栏宽度调整')
+check(
+  'the jump indicator reuses the panel banner style',
+  maskTree !== null && String(maskTree.props.className).includes('dsh-csearch-banner') && String(maskTree.props.className).includes('dsh-cg-jump'),
+  maskTree === null ? 'no mask' : String(maskTree.props.className),
+)
 check('the jump indicator carries a live status role', maskTree !== null && maskTree.props.role === 'status')
 
 /* The Session opening is only half the trip: a pending jump keeps the mask up. */

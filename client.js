@@ -736,7 +736,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark:hover{background:rgba(74,144,255,.24);box-shadow:0 0 0 1px rgba(74,144,255,.35)}',
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked,.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked:hover{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.45);color:inherit}',
       /* The jump indicator: centred and non-blocking, so a click is always acknowledged. */
-      '.dsh-cg-jump{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);z-index:2000;display:flex;align-items:center;gap:12px;max-width:min(560px,90vw);padding:12px 18px;border:.5px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-overlay);box-shadow:0 18px 48px rgba(0,0,0,.2);cursor:progress;pointer-events:none;animation:dsh-cg-mask-in .14s ease-out}',
+      '.dsh-cg-jump{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:2100;max-width:min(560px,90vw);background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:12px;cursor:progress;pointer-events:none;animation:dsh-cg-mask-in .14s ease-out}',
       '.dsh-cg-mask-text{display:flex;flex-direction:column;gap:2px;min-width:0}',
       '.dsh-cg-mask-text strong{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}',
       '.dsh-cg-mask-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary)}',
@@ -4599,7 +4599,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
                 h(
                   'span',
                   { className: 'dsh-csearch-loading' },
-                  h('span', { className: 'dsh-cg-spinner dsh-cg-spinner-sm', 'aria-hidden': 'true' }),
+                  spinner('sm'),
                   t('panel.jumping'),
                 ),
               ),
@@ -4622,7 +4622,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
                   ? h(
                       'span',
                       { className: 'dsh-csearch-loading' },
-                      h('span', { className: 'dsh-cg-spinner dsh-cg-spinner-sm', 'aria-hidden': 'true' }),
+                      spinner('sm'),
                       t('history.loading'),
                     )
                   : h(
@@ -4642,7 +4642,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
                         ? h(
                             'span',
                             { className: 'dsh-csearch-loading' },
-                            h('span', { className: 'dsh-cg-spinner dsh-cg-spinner-sm', 'aria-hidden': 'true' }),
+                            spinner('sm'),
                             t('history.loading'),
                           )
                         : t('history.load'),
@@ -5379,6 +5379,21 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
         coverageParts.push(t('global.coverage.excluded', { count: coverage.excludedSubagents }))
       }
       const coverageIncomplete = coverage !== null && coverage.incomplete === true
+      const queryText = query.trim()
+      const resultFiltersMatch =
+        result === null ||
+        result.filters === undefined ||
+        result.filters === null ||
+        sameFilters(result.filters, filters)
+      const resultMatchesQuery =
+        result !== null &&
+        typeof result.query === 'string' &&
+        result.query === queryText &&
+        result.scope === scope &&
+        resultFiltersMatch
+      /* Revalidating the tree already on screen must look idle; only a new query or window
+         may show the loading pulse and dim the old results. */
+      const revalidating = status === 'loading' && resultMatchesQuery
 
       /* One element tree per (result, expansion): status pulses and typing never rebuild it. */
       const tree = useMemo(
@@ -5504,7 +5519,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       } else {
         body = h(
           'div',
-          { className: 'dsh-cg-tree', 'data-loading': status === 'loading' ? 'true' : 'false' },
+          { className: 'dsh-cg-tree', 'data-loading': status === 'loading' && !revalidating ? 'true' : 'false' },
           tree,
         )
       }
@@ -5515,14 +5530,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
         readyNotice === null
           ? null
           : h('div', { className: 'dsh-cg-toast', role: 'status', 'aria-live': 'polite' }, readyNotice),
-        pendingRow === ''
-          ? null
-          : h(
-              'div',
-              { className: 'dsh-cg-jump-hint', role: 'status', 'aria-live': 'polite' },
-              spinner('sm'),
-              t('global.jumping'),
-            ),
         h(
           'div',
           { className: 'dsh-cg-head' },
@@ -5631,7 +5638,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
                   t('global.scopeHint.' + (scope === 'session-question' ? 'sessionQuestion' : scope)),
                 ),
                 h('span', { className: 'dsh-cg-stats-text dsh-cg-stats-meta' }, filtersSummary(t, filters)),
-                status === 'loading' && !refreshing
+                status === 'loading' && !refreshing && !revalidating
                   ? h('span', { className: 'dsh-cg-pulse' }, spinner('sm'), t('global.loading'))
                   : null,
                 stats.truncated
@@ -5705,17 +5712,19 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       const heading =
         state.phase === 'locate' && state.turn !== null
           ? t('opening.locate', { turn: state.turn })
-          : t('opening.title')
+          : state.kind !== ''
+            ? t('global.jumping')
+            : t('opening.title')
       return h(
         'div',
-        { className: 'dsh-cg-jump', role: 'status', 'aria-live': 'polite' },
-        spinner(),
-        h(
-          'div',
-          { className: 'dsh-cg-mask-text' },
-          h('strong', null, heading),
-          h('span', { className: 'dsh-cg-mask-sub', title: state.title }, state.title === '' ? t('jump.hint') : state.title),
-        ),
+        {
+          className: 'dsh-csearch-banner dsh-csearch-jump dsh-cg-jump',
+          role: 'status',
+          'aria-live': 'polite',
+          title: state.title === '' ? t('jump.hint') : state.title,
+        },
+        spinner('sm'),
+        h('span', null, heading),
       )
     }
 
