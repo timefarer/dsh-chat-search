@@ -232,6 +232,11 @@ window.__ModuleLoader__.load({
       'global.refresh': '刷新索引',
       'global.widen': '在全部范围中搜索',
       'global.recent': '最近搜索',
+      'global.clearRecent': '清除历史',
+      'global.coverage.excluded': '已排除 {count} 个子代理会话（可在插件设置中开启「包含子代理会话」）',
+      'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与检索',
+      'global.coverage.incompleteChars': '字符数达到上限：已索引 {indexed} / {eligible} 个会话，约覆盖 {used} / {budget} 字符',
+      'global.coverage.incompleteOther': '语料未完全覆盖：已索引 {indexed} / {eligible} 个会话',
       'global.firstIndex': '首次检索需要建立索引，可能稍慢',
       'global.progress': '正在建立索引 · {done}/{total} 个会话',
       'command.find': '在对话中查找',
@@ -248,6 +253,8 @@ window.__ModuleLoader__.load({
       'config.diskCacheHint': '保存解析结果，重启后只重读有变化的会话',
       'config.chatCtrlF': 'Ctrl/Cmd+F 场景兼容',
       'config.chatCtrlFHint': '开启后，Ctrl/Cmd+F 按焦点分工：焦点在代码/纯文本预览内时查找文件内容；在聊天等区域时打开会话搜索。其他插件占用的场景不受此开关控制。',
+      'config.includeSubagents': '包含子代理会话',
+      'config.includeSubagentsHint': '默认关闭；开启后子代理会话会进入全局索引与结果，可能增加索引量并淹没主会话的结果',
       'config.save': '保存',
       'config.saved': '已保存',
       'config.saving': '正在保存…',
@@ -372,6 +379,11 @@ window.__ModuleLoader__.load({
       'global.refresh': 'Refresh index',
       'global.widen': 'Search all scopes',
       'global.recent': 'Recent',
+      'global.clearRecent': 'Clear history',
+      'global.coverage.excluded': 'Excluded {count} subagent sessions (turn on “Include subagent sessions” in the plugin settings if needed)',
+      'global.coverage.incompleteSessions': 'Session limit reached: indexed {indexed} of {eligible} sessions; older sessions were not searched',
+      'global.coverage.incompleteChars': 'Character limit reached: indexed {indexed} of {eligible} sessions, covering about {used} / {budget} characters',
+      'global.coverage.incompleteOther': 'Coverage is incomplete: indexed {indexed} of {eligible} sessions',
       'global.firstIndex': 'The first search builds the index, so it may take a moment',
       'global.progress': 'Building the index · {done}/{total} sessions',
       'command.find': 'Find in conversation',
@@ -388,6 +400,8 @@ window.__ModuleLoader__.load({
       'config.diskCacheHint': 'Keep parsed results on disk so only changed sessions are re-read after a restart',
       'config.chatCtrlF': 'Ctrl/Cmd+F scope compatibility',
       'config.chatCtrlFHint': 'When on, Ctrl/Cmd+F follows focus: inside a code/plain-text preview it finds in the file; in chat and other areas it opens conversation search. A shortcut already taken by another plugin is not affected by this switch.',
+      'config.includeSubagents': 'Include subagent sessions',
+      'config.includeSubagentsHint': 'Off by default. When on, subagent sessions are indexed and shown in global search; this adds index work and can crowd out top-level conversations.',
       'config.save': 'Save',
       'config.saved': 'Saved',
       'config.saving': 'Saving…',
@@ -673,6 +687,10 @@ window.__ModuleLoader__.load({
       '.dsh-cg-recent-label{color:var(--dsw-alias-label-secondary);font-size:12px}',
       '.dsh-cg-recent-item{height:26px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}',
       '.dsh-cg-recent-item:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}',
+      '.dsh-cg-recent-clear{height:26px;padding:0 4px;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}',
+      '.dsh-cg-recent-clear:hover{color:var(--dsw-alias-brand-primary)}',
+      '.dsh-cg-coverage{margin:2px 0 8px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08));color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
+      '.dsh-cg-coverage--warn{background:rgba(255,199,0,.14);color:var(--dsw-alias-label-primary)}',
       '.dsh-csearch-files{display:flex;flex-wrap:wrap;gap:4px}',
       '.dsh-csearch-file{max-width:100%;padding:1px 7px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;color:var(--dsw-alias-label-secondary);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '::highlight(dsh-chat-search){background-color:rgba(255,199,0,.5);color:inherit}',
@@ -724,6 +742,7 @@ window.__ModuleLoader__.load({
       backgroundIndex: true,
       diskCache: true,
       chatCtrlF: true,
+      includeSubagents: false,
     }
 
     function applyPluginSettings(value) {
@@ -732,7 +751,7 @@ window.__ModuleLoader__.load({
       const turns = Number(value.defaultTurns)
       if (Number.isFinite(days) && days >= 0) pluginSettings.defaultDays = Math.min(Math.floor(days), 365)
       if (Number.isFinite(turns) && turns >= 0) pluginSettings.defaultTurns = Math.min(Math.floor(turns), 5000)
-      for (const key of ['backgroundIndex', 'diskCache', 'chatCtrlF']) {
+      for (const key of ['backgroundIndex', 'diskCache', 'chatCtrlF', 'includeSubagents']) {
         if (typeof value[key] === 'boolean') pluginSettings[key] = value[key]
       }
     }
@@ -3082,6 +3101,11 @@ window.__ModuleLoader__.load({
       const value = await postGlobal({ action: 'recent' }, signal)
       return Array.isArray(value.recent) ? value.recent.filter((entry) => typeof entry === 'string') : []
     }
+    /** Remove every remembered global query on the Host; returns the now-empty list. */
+    async function clearRecentHistory() {
+      const value = await postGlobal({ action: 'clear-recent' })
+      return Array.isArray(value.recent) ? value.recent.filter((entry) => typeof entry === 'string') : []
+    }
 
     /** Ask the Host for the saved filter window. */
     async function fetchFilters(signal) {
@@ -3706,7 +3730,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /** Plugin-page settings (DSH 0.3.x `plugins.bundle.config` slot): five real preferences. */
+    /** Plugin-page settings (DSH 0.3.x `plugins.bundle.config` slot): six real preferences. */
     function PluginConfigCard(props) {
       const t = props.t
       const [options, setOptions] = useState(() => ({ ...pluginSettings }))
@@ -3883,6 +3907,7 @@ window.__ModuleLoader__.load({
             toggle('backgroundIndex', t('config.backgroundIndex'), t('config.backgroundIndexHint')),
             toggle('diskCache', t('config.diskCache'), t('config.diskCacheHint')),
             toggle('chatCtrlF', t('config.chatCtrlF'), t('config.chatCtrlFHint')),
+            toggle('includeSubagents', t('config.includeSubagents'), t('config.includeSubagentsHint')),
           ),
         ),
       )
@@ -4834,6 +4859,19 @@ window.__ModuleLoader__.load({
         globalMemory.query = value
       }, [])
 
+      const onClearRecent = useCallback(() => {
+        clearRecentHistory().then(
+          (list) => {
+            recentQueries.length = 0
+            recentQueries.push(...list)
+            setRecent(recentQueries.slice())
+          },
+          (failure) => {
+            console.error('[conversation-search] clearing recent history failed', failure)
+          },
+        )
+      }, [])
+
       const expandAll = useCallback(() => {
         const sessions = result !== null && Array.isArray(result.sessions) ? result.sessions : []
         const next = new Set()
@@ -5269,6 +5307,23 @@ window.__ModuleLoader__.load({
 
       const stats = result !== null && result.stats !== null && typeof result.stats === 'object' ? result.stats : null
       const sessions = result !== null && Array.isArray(result.sessions) ? result.sessions : []
+      const coverage = stats !== null && stats.coverage !== null && typeof stats.coverage === 'object' ? stats.coverage : null
+      const coverageParts = []
+      if (coverage !== null && coverage.incomplete === true) {
+        const values = {
+          indexed: coverage.indexedSessions,
+          eligible: coverage.eligibleSessions,
+          used: Number(coverage.charsUsed || 0).toLocaleString(),
+          budget: Number(coverage.charBudget || 0).toLocaleString(),
+        }
+        if (coverage.charLimitHit === true) coverageParts.push(t('global.coverage.incompleteChars', values))
+        else if (coverage.sessionLimitHit === true) coverageParts.push(t('global.coverage.incompleteSessions', values))
+        else coverageParts.push(t('global.coverage.incompleteOther', values))
+      }
+      if (coverage !== null && typeof coverage.excludedSubagents === 'number' && coverage.excludedSubagents > 0) {
+        coverageParts.push(t('global.coverage.excluded', { count: coverage.excludedSubagents }))
+      }
+      const coverageIncomplete = coverage !== null && coverage.incomplete === true
 
       /* One element tree per (result, expansion): status pulses and typing never rebuild it. */
       const tree = useMemo(
@@ -5342,6 +5397,11 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'dsh-cg-recent-label' }, t('global.recent')),
                 recent.map((entry) =>
                   h('button', { type: 'button', className: 'dsh-cg-recent-item', key: entry, onClick: () => pickRecent(entry) }, entry),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'dsh-cg-recent-clear', onClick: onClearRecent },
+                  t('global.clearRecent'),
                 ),
               ),
         )
@@ -5546,6 +5606,16 @@ window.__ModuleLoader__.load({
                       h('button', { type: 'button', className: 'dsh-cg-link', onClick: expandAll }, t('expandAll')),
                       h('button', { type: 'button', className: 'dsh-cg-link', onClick: collapseAll }, t('collapseAll')),
                     ),
+              ),
+          coverageParts.length === 0
+            ? null
+            : h(
+                'div',
+                {
+                  className: coverageIncomplete ? 'dsh-cg-coverage dsh-cg-coverage--warn' : 'dsh-cg-coverage',
+                  role: 'status',
+                },
+                coverageParts.join(' · '),
               ),
           stats === null || sessions.length === 0 ? null : h('div', { className: 'dsh-cg-legend' }, t('global.legend')),
           firstBuild ? progressBlock : body,
