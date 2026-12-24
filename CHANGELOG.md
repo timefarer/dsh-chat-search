@@ -8,7 +8,7 @@
 - **跳转与命中稳定性**：从全局搜索跳转后不再丢失关键词高亮或右侧会话搜索的选中行；全局结果里的具体命中词可单独点击，整行点击默认选中第一处；从会话返回全局搜索不再误显示整页「正在建立索引…」；相对时间筛选摘要不再显示原始 `filters.relative`。
 - **返回全局搜索不再卡在「检索中…」**：带着已有结果返回全局页时改为后台静默刷新；复核期间已显示的结果不会变暗、也不会出现加载提示。清空或切换查询会取消上一次尚未返回的请求；请求 30 秒未返回会退出加载并提示重试。
 - **插件页控件更清晰**：默认时间范围与轮次输入框改为更明显的 1px 边框，并补上悬停/聚焦反馈。
-- **减少重复的跳转通知**：去掉全局页上重复的顶部提示，跨会话跳转只保留一个通知；通知改为与会话内点击跳转一致的横幅样式（顶部居中、虚线边框、spinner + 文案），会话标题只作为鼠标悬停提示。点段落结果时显示「正在打开会话并定位…」，进入定位阶段显示「正在定位到第 N 段…」，只打开会话仍显示「正在打开会话…」。
+- **跳转等待提示改为内嵌横幅**：去掉悬浮顶部提示与全屏蒙版。全局搜索在真正等待时于结果区显示「正在打开会话并定位…」；进入会话后由搜索面板顶部显示「正在定位到第 N 段…」直到落地（N 是结果行里的段落号，不是轮次号）。横幅只在等待超过 150ms 后出现，瞬时完成不闪；等待期间锁住会中断跳转的搜索输入与结果点击，不再遮住整个页面。
 
 **English**
 
@@ -18,7 +18,7 @@
 - **Jump and hit stability**: a global-to-conversation jump no longer loses keyword highlights or the picked row in the right-hand search panel; each hit in a global result can be clicked on its own, and clicking the row selects the first hit; returning to global search no longer flashes a full-page “Building the index…”; the relative filter summary no longer shows the raw `filters.relative` label.
 - **Returning to global search no longer sticks on “Searching…”**: with a remembered result, the first pass after returning revalidates silently; the displayed tree is neither dimmed nor accompanied by a loading pulse while it revalidates. Clearing or changing the query aborts an older in-flight request; a search still pending after 30 seconds leaves the loading state and offers a retry.
 - **Clearer plugin-page controls**: the default time-range selector and turns field now use a stronger 1px border with hover and focus feedback.
-- **One jump notice instead of two**: the duplicate top hint on the global page is gone. A cross-session jump now shows one banner using the same dashed banner style as an in-conversation jump (top centre, spinner + text); the session title is only its tooltip. Paragraph jumps read “Opening the session and locating…”, the locating phase names the paragraph number, and opening a session without a jump keeps “Opening session…”.
+- **Jump-wait feedback is now an inline banner**: the floating top toast and the full-screen mask are gone. A genuinely waited-for global jump shows “Opening the session and locating…” inside the results column; once the Session opens, the search panel shows “Locating paragraph N…” until landing (N is the paragraph number from the result row, not the turn number). The banner appears only after 150 ms of waiting so instant jumps do not flash, and search/result interactions that could interrupt the jump are locked while it runs.
 
 ## 1.3.3
 

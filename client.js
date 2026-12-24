@@ -218,7 +218,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       'collapse': '收起',
       'panel.enter': '回车跳到第一条',
       'opening.title': '正在打开会话…',
-      'opening.locate': '正在定位到第 {turn} 段…',
+      'opening.locate': '正在定位到第 {index} 段…',
+      'opening.locateTurn': '正在定位到第 {turn} 轮…',
+      'opening.locateTarget': '正在定位到目标位置…',
+      'opening.locateFile': '正在定位文件…',
       'opening.tip': '历史较长时需要一点时间',
       'jump.title': '正在跳到第 {turn} 轮…',
       'jump.hint': '正在定位并高亮命中内容',
@@ -367,7 +370,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       'collapse': 'Collapse',
       'panel.enter': 'Enter jumps to the first result',
       'opening.title': 'Opening session…',
-      'opening.locate': 'Locating paragraph {turn}…',
+      'opening.locate': 'Locating paragraph {index}…',
+      'opening.locateTurn': 'Locating turn {turn}…',
+      'opening.locateTarget': 'Locating the target…',
+      'opening.locateFile': 'Locating the file…',
       'opening.tip': 'Longer histories take a moment',
       'jump.title': 'Jumping to turn {turn}…',
       'jump.hint': 'Locating and highlighting the match',
@@ -554,7 +560,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       '.dsh-cg-progress--indeterminate .dsh-cg-progress-fill{width:35%;animation:dsh-cg-indeterminate 1.1s ease-in-out infinite}',
       '@keyframes dsh-cg-indeterminate{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}',
       '.dsh-cg-page{position:relative}',
-      '.dsh-cg-jump-hint{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:2100;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--dsw-alias-bg-layer-1,#fff);border:.5px solid var(--dsw-alias-border-l1);box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:12px;color:var(--dsw-alias-label-primary)}',
       '.dsh-cg-toast{align-self:center;margin:10px auto 0;padding:6px 12px;border-radius:999px;border:.5px solid var(--dsw-alias-state-success-primary,#2f8f4e);color:var(--dsw-alias-state-success-primary,#2f8f4e);font-size:12px}',
       '.dsh-cg-progress{display:flex;flex-direction:column;align-items:center;gap:5px;width:min(320px,70%);margin:10px auto 2px}',
       '.dsh-cg-progress-track{width:100%;height:4px;border-radius:2px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}',
@@ -735,11 +740,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark{cursor:pointer;transition:background-color .12s ease,box-shadow .12s ease}',
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark:hover{background:rgba(74,144,255,.24);box-shadow:0 0 0 1px rgba(74,144,255,.35)}',
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked,.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked:hover{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.45);color:inherit}',
-      /* The jump indicator: centred and non-blocking, so a click is always acknowledged. */
-      '.dsh-cg-jump{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:2100;max-width:min(560px,90vw);background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:12px;cursor:progress;pointer-events:none;animation:dsh-cg-mask-in .14s ease-out}',
-      '.dsh-cg-mask-text{display:flex;flex-direction:column;gap:2px;min-width:0}',
-      '.dsh-cg-mask-text strong{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary)}',
-      '.dsh-cg-mask-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary)}',
+      /* Inline wait banners: same weight and spacing in the global page and the search panel. */
+      '.dsh-jump-banner{display:flex;align-items:center;gap:8px;min-width:0;margin:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:9px;background:rgba(74,144,255,.08);color:var(--dsw-alias-label-primary);font-size:12px;line-height:1.45;box-sizing:border-box}',
+      '.dsh-jump-banner-text{min-width:0;font-weight:500}',
+      '.dsh-jump-banner-dot{flex:none;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary))}',
+      '.dsh-jump-banner-target{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-weight:400}',
+      '.dsh-cg-body > .dsh-jump-banner{margin-bottom:8px}',
+      '.dsh-cg-page[data-jumping="true"] .dsh-cg-bar,.dsh-cg-page[data-jumping="true"] .dsh-cg-tree,.dsh-cg-page[data-jumping="true"] .dsh-cg-stats-actions{pointer-events:none}',
+      '.dsh-csearch-root[data-jumping="true"] .dsh-csearch-head,.dsh-csearch-root[data-jumping="true"] .dsh-csearch-body{pointer-events:none}',
       '@keyframes dsh-cg-spin{to{transform:rotate(360deg)}}',
       '@keyframes dsh-cg-mask-in{from{opacity:0}to{opacity:1}}',
     ].join('\n')
@@ -942,17 +950,29 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       }
     }
 
-    /** The frame-wide "opening a Session" transition, shared by the page and the jump pill. */
-    const openingState = { active: false, sessionId: '', title: '', kind: '', turn: null, phase: 'open', token: 0, timer: null }
+    /** The in-flight "opening a Session" transition, shared by the page and the search panel. */
+    const openingState = {
+      active: false,
+      sessionId: '',
+      title: '',
+      kind: '',
+      turn: null,
+      index: null,
+      phase: 'open',
+      token: 0,
+      timer: null,
+    }
     const openingListeners = new Set()
 
     function openingSnapshot() {
       return {
         active: openingState.active,
         token: openingState.token,
+        sessionId: openingState.sessionId,
         title: openingState.title,
         kind: openingState.kind,
         turn: openingState.turn,
+        index: openingState.index,
         phase: openingState.phase,
       }
     }
@@ -990,6 +1010,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       openingState.title = typeof title === 'string' ? title : ''
       openingState.kind = target !== null && target !== undefined && typeof target.kind === 'string' ? target.kind : ''
       openingState.turn = target !== null && target !== undefined && typeof target.turn === 'number' ? target.turn : null
+      openingState.index = target !== null && target !== undefined && typeof target.index === 'number' ? target.index : null
       openingState.phase = 'open'
       openingState.token += 1
       openingState.timer = setTimeout(() => {
@@ -1009,11 +1030,43 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       openingState.sessionId = ''
       openingState.kind = ''
       openingState.turn = null
+      openingState.index = null
       publishOpening()
     }
 
     function isOpening(sessionId) {
       return openingState.active && openingState.sessionId === sessionId
+    }
+
+    /* Waits shorter than this are imperceptible; showing a banner for them would only flicker. */
+    const JUMP_WAIT_DELAY_MS = 150
+
+    /** True only once an in-flight jump has actually waited long enough to be worth reporting. */
+    function useDelayedWait(waiting, token) {
+      const [visible, setVisible] = useState(false)
+      useEffect(() => {
+        if (!waiting) {
+          setVisible(false)
+          return undefined
+        }
+        const timer = setTimeout(() => setVisible(true), JUMP_WAIT_DELAY_MS)
+        return () => clearTimeout(timer)
+      }, [waiting, token])
+      return waiting && visible
+    }
+
+    /** The same stage-aware wording for the global page and the session search panel. */
+    function jumpWaitLabel(t, opening) {
+      if (opening.phase === 'locate') {
+        if (opening.kind === 'paragraph' && typeof opening.index === 'number' && opening.index > 0) {
+          return t('opening.locate', { index: opening.index })
+        }
+        if (opening.kind === 'question' && typeof opening.turn === 'number') {
+          return t('opening.locateTurn', { turn: opening.turn })
+        }
+        return t('opening.locateTarget')
+      }
+      return opening.kind !== '' ? t('global.jumping') : t('opening.title')
     }
 
     // #endregion
@@ -3358,7 +3411,11 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
         return
       }
       /* Feedback first: the indicator appears at once, so the click is always acknowledged. */
-      beginOpening(sessionId, title, jump === null || jump === undefined ? null : { kind: jump.kind, turn: jump.turn })
+      beginOpening(
+        sessionId,
+        title,
+        jump === null || jump === undefined ? null : { kind: jump.kind, turn: jump.turn, index: jump.index },
+      )
       /* Click-to-landing clock starts here, before the Session switch, so it includes everything. */
       jumpTiming.requestedAt = Date.now()
       if (jump !== null && jump !== undefined) requestJump(sessionId, jump)
@@ -3999,6 +4056,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       const [autoLoad, setAutoLoad] = useState(false)
       /* The result row waiting for older history; '' when nothing is being loaded. */
       const [loadingTarget, setLoadingTarget] = useState('')
+      const [loadingHint, setLoadingHint] = useState('')
+      /* A global jump waits here until it has really landed, not until the Session merely opens. */
+      const [opening, setOpening] = useState(() => openingSnapshot())
+      useEffect(() => onOpeningChange((next) => setOpening(next)), [])
+      const externalWaiting = opening.active && opening.sessionId === sessionId && opening.kind !== ''
+      const jumpLocked = externalWaiting || loadingTarget !== ''
+      const showWaitBanner = useDelayedWait(jumpLocked, String(opening.token) + ':' + loadingTarget)
+      const waitHeading = externalWaiting ? jumpWaitLabel(t, opening) : loadingHint || t('opening.locateTarget')
       const inputRef = useRef(null)
       const bodyRef = useRef(null)
       const pagesRequested = useRef(0)
@@ -4255,9 +4320,16 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
 
       const onPick = useCallback(
         (item, words, hitIndex) => {
+          if (loadingTarget !== '' || isOpening(sessionId)) return
           const wantedHit = typeof hitIndex === 'number' && hitIndex >= 0 ? hitIndex : 0
           const focus = hitFocusOf(item, wantedHit)
           const rowId = itemRowId(item)
+          const waitLabel =
+            item.kind === 'file'
+              ? t('opening.locateFile')
+              : typeof item.index === 'number' && item.index > 0
+                ? t('opening.locate', { index: item.index })
+                : t('opening.locateTarget')
           const markPicked = () => {
             setPickedAnchor(item.kind === 'file' ? '' : item.anchor || '')
             setPickedRow(item.kind === 'file' ? '' : rowId)
@@ -4285,6 +4357,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
               requestThroughSeq(item.seq)
               /* The jump runner owns this row; the pending-pick effect below would page older
                  slices by its node key, which host-only rows never have. */
+              setLoadingHint(waitLabel)
               setLoadingTarget(item.key)
               setError('')
               return
@@ -4318,11 +4391,12 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
             waitUntil: Date.now() + (hasMore ? 500 : 1500),
           }
           markPicked()
+          setLoadingHint(waitLabel)
           setLoadingTarget(item.key)
           setError('')
           setPickTick((value) => value + 1)
         },
-        [hasMore, t, historyBroken],
+        [hasMore, t, historyBroken, loadingTarget, sessionId],
       )
 
       /* A panel-started jump that gave up must say so and stop retrying this Session. */
@@ -4414,6 +4488,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
 
       const onKeyDown = useCallback(
         (event) => {
+          if (jumpLocked) {
+            event.preventDefault()
+            return
+          }
           if (event.key === 'Enter') {
             event.preventDefault()
             jumpFirst()
@@ -4426,13 +4504,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
           /* Escape is deliberately not handled: every right-sidebar tab closes with the host's own
              Ctrl+W, and the host owns that tooltip and binding. */
         },
-        [jumpFirst],
+        [jumpFirst, jumpLocked],
       )
 
       const onListKeyDown = useCallback((event) => {
+        if (jumpLocked) return
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
         if (moveRowFocus(event.currentTarget, event.key === 'ArrowDown' ? 1 : -1)) event.preventDefault()
-      }, [])
+      }, [jumpLocked])
 
       const total = view.groups.length
       /* The banner warns that the current SEARCH may be incomplete; before typing there is no
@@ -4534,7 +4613,12 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
 
       return h(
         'div',
-        { className: 'dsh-csearch-root', onKeyDown },
+        {
+          className: 'dsh-csearch-root',
+          'data-jumping': jumpLocked ? 'true' : 'false',
+          'aria-busy': jumpLocked ? 'true' : undefined,
+          onKeyDown,
+        },
         h(
           'div',
           { className: 'dsh-csearch-head' },
@@ -4550,6 +4634,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
               spellCheck: false,
               autoComplete: 'off',
               'aria-label': t('placeholder'),
+              disabled: jumpLocked,
               onChange,
               onKeyDown,
             }),
@@ -4591,18 +4676,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
                     : t('shortcut.conflict', { keys: shortcutNotice.keys, ids: shortcutNotice.ids.join(', ') }),
                 ),
               ),
-          loadingTarget === ''
-            ? null
-            : h(
+          showWaitBanner
+            ? h(
                 'div',
-                { className: 'dsh-csearch-banner dsh-csearch-jump', role: 'status', 'aria-live': 'polite' },
-                h(
-                  'span',
-                  { className: 'dsh-csearch-loading' },
-                  spinner('sm'),
-                  t('panel.jumping'),
-                ),
-              ),
+                { className: 'dsh-csearch-banner dsh-csearch-jump dsh-jump-banner', role: 'status', 'aria-live': 'polite' },
+                spinner('sm'),
+                h('span', { className: 'dsh-jump-banner-text' }, waitHeading),
+              )
+            : null,
           showBanner
             ? h(
                 'div',
@@ -4687,7 +4768,16 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
             ? h('div', { className: 'dsh-csearch-summary' }, t('history.loading'))
             : null,
         ),
-        h('div', { className: 'dsh-csearch-body', ref: bodyRef, onKeyDown: onListKeyDown }, body),
+        h(
+          'div',
+          {
+            className: 'dsh-csearch-body',
+            ref: bodyRef,
+            onKeyDown: onListKeyDown,
+            inert: jumpLocked ? true : undefined,
+          },
+          body,
+        ),
       )
     }
 
@@ -4717,9 +4807,15 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       const [readyNotice, setReadyNotice] = useState(null)
       /* The row whose jump is in flight: it spins in place, so feedback never depends on the overlay. */
       const [pendingRow, setPendingRow] = useState('')
+      /* The inline banner and the click lock stay in the page until the Session actually switches. */
+      const [opening, setOpening] = useState(() => openingSnapshot())
       useEffect(() => onOpeningChange((snapshot) => {
+        setOpening(snapshot)
         if (!snapshot.active) setPendingRow('')
       }), [])
+      const jumpLocked = opening.active
+      const showJumpBanner = useDelayedWait(jumpLocked, opening.token)
+      const jumpBannerLabel = jumpWaitLabel(t, opening)
       const abortRef = useRef(null)
       const inputRef = useRef(null)
       const pageRef = useRef(null)
@@ -4942,6 +5038,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       }, [])
 
       const onListKeyDown = useCallback((event) => {
+        if (openingSnapshot().active) return
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
         if (moveRowFocus(event.currentTarget, event.key === 'ArrowDown' ? 1 : -1)) event.preventDefault()
       }, [])
@@ -5032,6 +5129,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
 
       const openSession = useCallback(
         (session) => {
+          if (openingSnapshot().active) return
           setPendingRow('s:' + session.id)
           openTarget(session.id, null, titleOf(session))
         },
@@ -5041,6 +5139,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       const jumpQuery = result === null || typeof result.query !== 'string' ? '' : result.query
       const openQuestion = useCallback(
         (session, question) => {
+          if (openingSnapshot().active) return
           setPendingRow('q:' + session.id + ':' + question.seq)
           openTarget(
             session.id,
@@ -5065,6 +5164,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       const pickKey = (session, question, paragraph) => session.id + '|' + question.seq + '|' + paragraph.anchor
       const openParagraph = useCallback(
         (session, question, paragraph, segments, hitIndex) => {
+          if (openingSnapshot().active) return
           const wantedHit = typeof hitIndex === 'number' && hitIndex >= 0 ? hitIndex : 0
           const parts = Array.isArray(segments)
             ? segments
@@ -5488,14 +5588,23 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       } else {
         body = h(
           'div',
-          { className: 'dsh-cg-tree', 'data-loading': status === 'loading' && !revalidating ? 'true' : 'false' },
+          {
+            className: 'dsh-cg-tree',
+            'data-loading': status === 'loading' && !revalidating ? 'true' : 'false',
+            inert: jumpLocked ? true : undefined,
+          },
           tree,
         )
       }
 
       return h(
         'div',
-        { className: 'dsh-cg-page', ref: pageRef },
+        {
+          className: 'dsh-cg-page',
+          ref: pageRef,
+          'data-jumping': jumpLocked ? 'true' : 'false',
+          'aria-busy': jumpLocked ? 'true' : undefined,
+        },
         readyNotice === null
           ? null
           : h('div', { className: 'dsh-cg-toast', role: 'status', 'aria-live': 'polite' }, readyNotice),
@@ -5513,7 +5622,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
           ? null
           : h(
               'div',
-              { className: 'dsh-cg-bar' },
+              { className: 'dsh-cg-bar', inert: jumpLocked ? true : undefined },
           h(
             'div',
             { className: 'dsh-cg-row' },
@@ -5529,7 +5638,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
                 spellCheck: false,
                 autoComplete: 'off',
                 'aria-label': t('global.placeholder'),
-                disabled: refreshingNow,
+                disabled: refreshingNow || jumpLocked,
                 onChange,
                 onKeyDown,
               }),
@@ -5542,6 +5651,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
                       className: 'dsh-cg-clear',
                       title: t('clear'),
                       'aria-label': t('clear'),
+                      disabled: jumpLocked,
                       onClick: () => {
                         setQuery('')
                         globalMemory.query = ''
@@ -5610,6 +5720,20 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
         h(
           'div',
           { className: 'dsh-cg-body', ref: bodyRef, onKeyDown: onListKeyDown },
+          showJumpBanner
+            ? h(
+                'div',
+                { className: 'dsh-jump-banner dsh-cg-jump-banner', role: 'status', 'aria-live': 'polite' },
+                spinner('sm'),
+                h('span', { className: 'dsh-jump-banner-text' }, jumpBannerLabel),
+                opening.title === ''
+                  ? null
+                  : h('span', { className: 'dsh-jump-banner-dot', 'aria-hidden': 'true' }, '·'),
+                opening.title === ''
+                  ? null
+                  : h('span', { className: 'dsh-jump-banner-target' }, opening.title),
+              )
+            : null,
           stats === null
             ? null
             : h(
@@ -5650,7 +5774,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
                   ? null
                   : h(
                       'span',
-                      { className: 'dsh-cg-stats-actions' },
+                      { className: 'dsh-cg-stats-actions', inert: jumpLocked ? true : undefined },
                       /* The refresh is usually instant (nothing new to index), so a bar would flash
                          and push the row around; the button alone reports the state. The bar markup
                          is kept below, commented, for when the corpus is big enough to warrant it. */
@@ -5700,33 +5824,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
           stats === null || sessions.length === 0 ? null : h('div', { className: 'dsh-cg-legend' }, t('global.legend')),
           firstBuild ? progressBlock : body,
         ),
-      )
-    }
-
-    /** The frame-wide transition mask shown while a chosen Session opens. */
-    function OpeningMask(props) {
-      const t = props.t
-      const [state, setState] = useState(openingSnapshot)
-
-      useEffect(() => onOpeningChange((next) => setState(next)), [])
-
-      if (!state.active) return null
-      const heading =
-        state.phase === 'locate' && state.turn !== null
-          ? t('opening.locate', { turn: state.turn })
-          : state.kind !== ''
-            ? t('global.jumping')
-            : t('opening.title')
-      return h(
-        'div',
-        {
-          className: 'dsh-csearch-banner dsh-csearch-jump dsh-cg-jump',
-          role: 'status',
-          'aria-live': 'polite',
-          title: state.title === '' ? t('jump.hint') : state.title,
-        },
-        spinner('sm'),
-        h('span', null, heading),
       )
     }
 
@@ -5924,15 +6021,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
             ),
           ),
         'conversation-search: global panel',
-      )
-
-      /* The frame-wide transition mask: it must outlive the page it was started from. */
-      ctx.effect(
-        () =>
-          ctx.slots.inject('shell.overlay', () =>
-            ctx.slots.register({ name: 'shell.overlay', id: 'conversation-search:opening', locale: NS }, OpeningMask),
-          ),
-        'conversation-search: opening mask',
       )
 
       /* A headless seat that performs one pending jump after its Session has loaded. */
