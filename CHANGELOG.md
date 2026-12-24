@@ -4,7 +4,7 @@
 
 - **全局搜索默认不再包含子代理会话**：子代理也是独立的会话日志，数量可能远多于主对话（GitHub 反馈样本的 558 个日志中有 486 个是子代理）。它们会占用 400 会话 / 800 万字符的索引额度，把较早的主会话挤出索引，也会用大量非目标结果淹没主会话的结果。现在默认跳过 `origin: "subagent"` 的会话（旧日志以 `delegationDepth > 0` 兜底），不为它们建立索引；插件页新增「包含子代理会话」开关，需要时开启即可把它们重新纳入索引和结果。
 - **语料覆盖率可见**：全局页会说明被排除的子代理数量；达到 400 会话或 800 万字符上限时，直接显示已索引 / 符合条件的会话数与字符覆盖情况，不再让较早的会话静默消失。这与「仅显示前 30 个会话」的结果条数上限分开表达。
-- **查询历史可以清空**：最近搜索右侧改为低对比度的垃圾桶图标按钮，清空页面与磁盘中的历史记录；清空后保留「最近搜索」标题并显示「暂无搜索记录」，之后的搜索会重新开始记录。
+- **查询历史可以清空**：最近搜索移到搜索框下方的一行内，标签、记录与低对比度垃圾桶图标横向排列；清空页面与磁盘中的历史记录，清空后保留「最近搜索」标题并显示「暂无搜索记录」，之后的搜索会重新开始记录。
 - **跳转与命中稳定性**：从全局搜索跳转后不再丢失关键词高亮或右侧会话搜索的选中行；全局结果里的具体命中词可单独点击，整行点击默认选中第一处；从会话返回全局搜索不再误显示整页「正在建立索引…」；相对时间筛选摘要不再显示原始 `filters.relative`。
 - **返回全局搜索不再卡在「检索中…」**：带着已有结果返回全局页时改为后台静默刷新；复核期间已显示的结果不会变暗、也不会出现加载提示。清空或切换查询会取消上一次尚未返回的请求；请求 30 秒未返回会退出加载并提示重试。
 - **插件页控件更清晰**：默认时间范围与轮次输入框改为更明显的 1px 边框，并补上悬停/聚焦反馈。
@@ -14,7 +14,7 @@
 
 - **Global search excludes subagent sessions by default**: subagents are separate session logs and can far outnumber the conversations a reader owns (486 of 558 logs in the GitHub report were subagents). They consume the 400-session / 8-million-character index budget, push older top-level sessions out of the index, and flood results with non-target conversations. Subagent sessions (`origin: "subagent"`, with a `delegationDepth > 0` fallback for older logs) are now skipped and not indexed; turn on **Include subagent sessions** on the plugin page to bring them back into the index and results.
 - **Corpus coverage is visible**: the global page reports how many subagent sessions were excluded. When the 400-session or 8-million-character limit is reached, it shows how many eligible sessions were indexed and how much text is covered, instead of silently dropping older sessions. This is separate from the 30-session result display limit.
-- **Search history can be cleared**: a low-contrast trash icon at the right of Recent clears the page and the on-disk history; the Recent title stays with a “No recent searches” line after clearing, and later searches start recording again.
+- **Search history can be cleared**: recent searches now sit in a single row directly under the search box (label, chips and a low-contrast trash icon). Clearing removes both page and on-disk history; the Recent label stays with a “No recent searches” line, and later searches start recording again.
 - **Jump and hit stability**: a global-to-conversation jump no longer loses keyword highlights or the picked row in the right-hand search panel; each hit in a global result can be clicked on its own, and clicking the row selects the first hit; returning to global search no longer flashes a full-page “Building the index…”; the relative filter summary no longer shows the raw `filters.relative` label.
 - **Returning to global search no longer sticks on “Searching…”**: with a remembered result, the first pass after returning revalidates silently; the displayed tree is neither dimmed nor accompanied by a loading pulse while it revalidates. Clearing or changing the query aborts an older in-flight request; a search still pending after 30 seconds leaves the loading state and offers a retry.
 - **Clearer plugin-page controls**: the default time-range selector and turns field now use a stronger 1px border with hover and focus feedback.
