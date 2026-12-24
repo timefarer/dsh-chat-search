@@ -57,6 +57,9 @@ const DEFAULT_OPTIONS = Object.freeze({
   backgroundIndex: true,
   diskCache: true,
   chatCtrlF: true,
+  /* Subagent sessions often outnumber the sessions a reader owns; excluding them by default
+     keeps the bounded corpus on top-level conversations. The plugin-page switch opts back in. */
+  includeSubagents: false,
 })
 
 function readOptionValue(value) {
@@ -79,7 +82,25 @@ function resolveOptions(config) {
     backgroundIndex: bool(source.backgroundIndex, DEFAULT_OPTIONS.backgroundIndex),
     diskCache: bool(source.diskCache, DEFAULT_OPTIONS.diskCache),
     chatCtrlF: bool(source.chatCtrlF, DEFAULT_OPTIONS.chatCtrlF),
+    includeSubagents: bool(source.includeSubagents, DEFAULT_OPTIONS.includeSubagents),
   }
+}
+
+/**
+ * Whether a Session header names an agent-spawned child rather than a session the reader owns.
+ *
+ * `origin: 'subagent'` is the current marker; old logs only carry a non-zero delegation depth.
+ * `parentSession` alone is not enough: forks/rewinds also name a parent and remain reader-facing.
+ */
+function isSubagentHeader(header) {
+  if (header === null || header === undefined || typeof header !== 'object') return false
+  if (header.origin === 'subagent') return true
+  return (
+    header.origin === undefined &&
+    typeof header.parentSession === 'string' &&
+    typeof header.delegationDepth === 'number' &&
+    header.delegationDepth > 0
+  )
 }
 /** Anchor budget: enough text to identify the message in the client's loaded window. */
 const ANCHOR_CHARS = 80
@@ -195,7 +216,13 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
       const snapshot = index.peek()
       sendJson(res, 200, {
         ok: true,
-        value: { sessions: snapshot.sessions, builtAt: snapshot.builtAt, buildMs: snapshot.buildMs, progress: snapshot.progress },
+        value: {
+          sessions: snapshot.sessions,
+          builtAt: snapshot.builtAt,
+          buildMs: snapshot.buildMs,
+          progress: snapshot.progress,
+          coverage: snapshot.coverage,
+        },
       })
       return
     }
@@ -203,7 +230,13 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
       const corpus = await index.ensure(payload.refresh === true)
       sendJson(res, 200, {
         ok: true,
-        value: { sessions: corpus.size, builtAt: index.builtAt(), buildMs: index.buildMs(), progress: index.progress() },
+        value: {
+          sessions: corpus.size,
+          builtAt: index.builtAt(),
+          buildMs: index.buildMs(),
+          progress: index.progress(),
+          coverage: index.coverage(),
+        },
       })
       return
     }
@@ -230,6 +263,10 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
     }
     if (payload.action === 'recent') {
       sendJson(res, 200, { ok: true, value: { recent: await recent.read() } })
+      return
+    }
+    if (payload.action === 'clear-recent') {
+      sendJson(res, 200, { ok: true, value: { recent: await recent.clear() } })
       return
     }
     if (payload.action === 'filters') {
@@ -282,6 +319,8 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
         /* Diagnostic: how many persisted Sessions came from the on-disk cache in the last build. */
         cacheHits: index.cache().hits,
         cacheCandidates: index.cache().candidates,
+        /* What the bounded corpus actually covered, so the page can say when results are partial. */
+        coverage: index.coverage(),
       },
     }
     /* Recorded only after the search succeeded, so a failed request never enters history. */
@@ -503,29 +542,40 @@ function createRecentStore() {
     return loading
   }
 
+  /** Queue one atomic write after the previous one; history failures never fail a search. */
+  async function persist(list) {
+    const target = recentPath()
+    writing = writing.then(async () => {
+      try {
+        await fsPromises.mkdir(path.dirname(target), { recursive: true })
+        const temporary = `${target}.${process.pid}.tmp`
+        await fsPromises.writeFile(temporary, JSON.stringify(list, null, 2), 'utf8')
+        await fsPromises.rename(temporary, target)
+      } catch (error) {
+        /* History is a convenience: a read-only home must not fail a search. */
+      }
+    })
+    await writing
+  }
+
   async function remember(query) {
     const trimmed = query.trim()
     if (trimmed === '') return read()
     const list = await read()
     const next = [trimmed, ...list.filter((item) => item !== trimmed)].slice(0, MAX_RECENT)
     loaded = next
-    const target = recentPath()
-    writing = writing.then(async () => {
-      try {
-        await fsPromises.mkdir(path.dirname(target), { recursive: true })
-        const temporary = `${target}.${process.pid}.tmp`
-        await fsPromises.writeFile(temporary, JSON.stringify(next, null, 2), 'utf8')
-        await fsPromises.rename(temporary, target)
-      } catch (error) {
-        /* History is a convenience: a read-only home must not fail a search. */
-      }
-    })
     /* The response is the promise that the history is on disk, so wait for this write. */
-    await writing
+    await persist(next)
     return next
   }
 
-  return { read, remember }
+  async function clear() {
+    loaded = []
+    await persist([])
+    return loaded
+  }
+
+  return { read, remember, clear }
 }
 
 // #endregion
@@ -761,6 +811,19 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
   /* Session counts for the first build, so the page can show a real progress bar instead of a
      spinner. `done` counts records handed to a batch, not records that parsed successfully. */
   let progress = { active: false, done: 0, total: 0 }
+  /* What the last build covered. The page compares indexed with eligible to say when the bounded
+     corpus is not the whole eligible history, instead of letting old Sessions disappear silently. */
+  let coverage = {
+    indexedSessions: 0,
+    eligibleSessions: 0,
+    excludedSubagents: 0,
+    sessionLimit: MAX_SESSIONS,
+    charsUsed: 0,
+    charBudget: MAX_TOTAL_CHARS,
+    sessionLimitHit: false,
+    charLimitHit: false,
+    incomplete: false,
+  }
 
   async function rebuild(force, quiet) {
     const buildStarted = Date.now()
@@ -776,12 +839,22 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     for (const session of liveList) {
       if (knownIds.has(session.id)) continue
       if (typeof session.snapshotEvents !== 'function') continue
-      records.push({ header: { id: session.id, title: '' } })
+      /* A live-only Session carries its real header; keep origin so the subagent policy can see it. */
+      const liveHeader =
+        session.header !== null && session.header !== undefined && typeof session.header === 'object'
+          ? session.header
+          : { id: session.id, createdAt: 0, cwd: '' }
+      records.push({ header: liveHeader.id === session.id ? liveHeader : { ...liveHeader, id: session.id } })
       knownIds.add(session.id)
     }
+    const includeSubagents = settings.includeSubagents === true
+    const eligibleRecords = includeSubagents
+      ? records
+      : records.filter((record) => !isSubagentHeader(record.header))
+    const excludedSubagents = records.length - eligibleRecords.length
     /* Background refreshes must be invisible: they keep the surface counters current but never
        turn on the "building" progress the page polls for. */
-    if (quiet !== true) progress = { active: true, done: 0, total: Math.min(records.length, MAX_SESSIONS) }
+    if (quiet !== true) progress = { active: true, done: 0, total: Math.min(eligibleRecords.length, MAX_SESSIONS) }
     const next = new Map()
     let budget = MAX_TOTAL_CHARS
     if (force) stored.clear()
@@ -794,8 +867,8 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     let liveCount = 0
     let storedCount = 0
 
-    for (let offset = 0; offset < records.length && offset < MAX_SESSIONS && budget > 0; offset += 8) {
-      const batch = records.slice(offset, offset + 8)
+    for (let offset = 0; offset < eligibleRecords.length && offset < MAX_SESSIONS && budget > 0; offset += 8) {
+      const batch = eligibleRecords.slice(offset, offset + 8)
       const parsed = await Promise.all(
         batch.map(async (record) => {
           const id = record.header.id
@@ -850,6 +923,25 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     for (const item of pendingWrites) await writeCachedEntry(item.id, item.diskSignature, item.entry)
     if (persistentCache && diskSignatures.size > 0) await pruneCache(next)
 
+    const eligibleSessions = eligibleRecords.length
+    const sessionCap = Math.min(eligibleSessions, MAX_SESSIONS)
+    let charsUsed = 0
+    for (const entry of next.values()) charsUsed += entry.chars
+    const sessionLimitHit = eligibleSessions > MAX_SESSIONS
+    /* The loop stopped on its character budget before filling every Session it could have read. */
+    const charLimitHit = budget <= 0 && next.size < sessionCap
+    coverage = {
+      indexedSessions: next.size,
+      eligibleSessions,
+      excludedSubagents,
+      sessionLimit: MAX_SESSIONS,
+      charsUsed,
+      charBudget: MAX_TOTAL_CHARS,
+      sessionLimitHit,
+      charLimitHit,
+      incomplete: next.size < eligibleSessions,
+    }
+
     if (quiet !== true) progress = { active: false, done: progress.total, total: progress.total }
     cache.clear()
     for (const [id, entry] of next) cache.set(id, entry)
@@ -857,13 +949,16 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     buildMs = builtAt - buildStarted
     buildId = persistentCache ? (await readBuildId()) + 1 : buildId + 1
     if (persistentCache) {
-      await writeBuildId(buildId, cache.size, MAX_TOTAL_CHARS - budget, {
+      await writeBuildId(buildId, cache.size, charsUsed, {
         live: liveCount,
         stored: storedCount,
         hits: cacheHits,
         candidates: cacheCandidates,
         disk: diskSignatures.size,
         root: SESSIONS_ROOT,
+        excludedSubagents: coverage.excludedSubagents,
+        eligible: coverage.eligibleSessions,
+        incomplete: coverage.incomplete,
       })
     }
     return cache
@@ -876,7 +971,7 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
       if (!force) {
         if (cache.size > 0 && age < INDEX_MIN_AGE_MS) return cache
         /* A live Session that grew must be visible at once; stored logs can wait for the TTL. */
-        if (cache.size > 0 && age < INDEX_TTL_MS && !liveMoved(ctx, cache)) return cache
+        if (cache.size > 0 && age < INDEX_TTL_MS && !liveMoved(ctx, cache, settings.includeSubagents === true)) return cache
       }
       if (building !== null) return building
       building = rebuild(force, quiet).finally(() => {
@@ -889,16 +984,19 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     buildId: () => buildId,
     cache: () => ({ hits: cacheHits, candidates: cacheCandidates }),
     progress: () => progress,
+    coverage: () => coverage,
     /** Read the current corpus state without triggering a build. */
-    peek: () => ({ sessions: cache.size, builtAt, buildMs, buildId, progress }),
+    peek: () => ({ sessions: cache.size, builtAt, buildMs, buildId, progress, coverage }),
   }
 }
 
 /** Whether any live Session's log has moved since the cached parse. */
-function liveMoved(ctx, cache) {
+function liveMoved(ctx, cache, includeSubagents) {
   const sessions = ctx.get('sessions')
   if (sessions === undefined || typeof sessions.list !== 'function') return false
   for (const session of sessions.list()) {
+    /* Excluded subagents are never in the cache; counting them as "moved" would rebuild forever. */
+    if (includeSubagents !== true && isSubagentHeader(session.header)) continue
     const entry = cache.get(session.id)
     if (entry === undefined) return true
     if (typeof session.snapshotEvents !== 'function') continue

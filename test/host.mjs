@@ -24,7 +24,7 @@ const MINUTE = 60 * 1000
 const DAY = 24 * 60 * MINUTE
 
 /** One session log: title, then human questions and assistant replies. */
-function makeSession(id, title, cwd, turns) {
+function makeSession(id, title, cwd, turns, extraHeader) {
   const events = []
   let seq = 0
   const push = (type, data, time) => {
@@ -58,7 +58,7 @@ function makeSession(id, title, cwd, turns) {
     }
   }
   if (title !== null) push('session/title', { title }, NOW)
-  return { id, header: { id, createdAt: 1000, cwd }, events }
+  return { id, header: { id, createdAt: 1000, cwd, ...(extraHeader || {}) }, events }
 }
 
 /**
@@ -139,6 +139,22 @@ const logs = [
     { number: 4, users: ['间隙四的提问'], replies: ['戊段回复。'] },
     { number: 9, users: ['间隙九的提问'], replies: ['己段回复。'] },
   ]),
+  /* A subagent child: excluded by default, visible with includeSubagents. */
+  makeSession(
+    's7',
+    '子代理专属任务',
+    'C:/work/demo',
+    [{ user: '子代理独有的检索词：量子调度', replies: [{ text: '子代理回复：量子调度已完成。' }] }],
+    { origin: 'subagent', parentSession: 's1', delegationDepth: 1 },
+  ),
+  /* A fork: has a parentSession but is not a subagent, so it must stay visible by default. */
+  makeSession(
+    's8',
+    '分叉的顶层会话',
+    'C:/work/demo',
+    [{ user: '分叉会话独有词：银河流转', replies: [{ text: '分叉会话回复：银河流转。' }] }],
+    { parentSession: 's1', delegationDepth: 0 },
+  ),
 ]
 
 const registered = []
@@ -179,7 +195,7 @@ check('route path', registered[0] && registered[0].path === '/conversation-searc
 check('route kind', registered[0] && registered[0].kind === 'prefix')
 
 /** One POST to the registered handler. */
-async function post(body) {
+async function postTo(route, body) {
   const text = JSON.stringify(body)
   const req = {
     method: 'POST',
@@ -202,9 +218,10 @@ async function post(body) {
       payload = String(chunk || '')
     },
   }
-  await registered[0].handler(req, res)
+  await route.handler(req, res)
   return { status, body: JSON.parse(payload || 'null') }
 }
+const post = (body) => postTo(registered[0], body)
 
 const optionReply = await post({ action: 'options' })
 check(
@@ -214,7 +231,8 @@ check(
     optionReply.body.value.options.defaultTurns === 30 &&
     optionReply.body.value.options.backgroundIndex === true &&
     optionReply.body.value.options.diskCache === true &&
-    optionReply.body.value.options.chatCtrlF === true,
+    optionReply.body.value.options.chatCtrlF === true &&
+    optionReply.body.value.options.includeSubagents === false,
   JSON.stringify(optionReply.body),
 )
 
@@ -244,6 +262,29 @@ check(
   'all: stats report the cache counters',
   typeof allValue.stats.cacheHits === 'number' && typeof allValue.stats.cacheCandidates === 'number',
   JSON.stringify({ hits: allValue.stats.cacheHits, candidates: allValue.stats.cacheCandidates }),
+)
+const defaultCoverage = allValue.stats.coverage
+check(
+  'coverage: default excludes the subagent but keeps the fork',
+  defaultCoverage !== null &&
+    defaultCoverage.eligibleSessions === 7 &&
+    defaultCoverage.indexedSessions === 7 &&
+    defaultCoverage.excludedSubagents === 1 &&
+    defaultCoverage.incomplete === false,
+  JSON.stringify(defaultCoverage),
+)
+
+const subagentByDefault = await post({ action: 'search', query: '量子调度', scope: 'all' })
+check(
+  'subagent sessions are excluded by default',
+  subagentByDefault.body.value.sessions.length === 0,
+  JSON.stringify(subagentByDefault.body.value.stats),
+)
+const forkByDefault = await post({ action: 'search', query: '银河流转', scope: 'all' })
+check(
+  'a parentSession alone does not hide a forked session',
+  forkByDefault.body.value.sessions.length === 1 && forkByDefault.body.value.sessions[0].id === 's8',
+  JSON.stringify(forkByDefault.body.value.sessions.map((s) => s.id)),
 )
 
 const sessionOnly = await post({ action: 'search', query: '侧边栏', scope: 'session' })
@@ -476,7 +517,14 @@ const ctx2 = {
     },
   },
 }
-apply(ctx2, { defaultDays: 7, defaultTurns: 5, backgroundIndex: false, diskCache: false, chatCtrlF: false })
+apply(ctx2, {
+  defaultDays: 7,
+  defaultTurns: 5,
+  backgroundIndex: false,
+  diskCache: false,
+  chatCtrlF: false,
+  includeSubagents: true,
+})
 let reloaded = ''
 await routes2[0].handler(
   {
@@ -510,8 +558,39 @@ check(
     configuredOptions.defaultTurns === 5 &&
     configuredOptions.backgroundIndex === false &&
     configuredOptions.diskCache === false &&
-    configuredOptions.chatCtrlF === false,
+    configuredOptions.chatCtrlF === false &&
+    configuredOptions.includeSubagents === true,
   configured,
+)
+const optInSubagent = await postTo(routes2[0], { action: 'search', query: '量子调度', scope: 'all' })
+check(
+  'includeSubagents opt-in indexes and returns the child',
+  optInSubagent.body.value.sessions.length === 1 &&
+    optInSubagent.body.value.sessions[0].id === 's7' &&
+    optInSubagent.body.value.stats.coverage.excludedSubagents === 0 &&
+    optInSubagent.body.value.stats.coverage.eligibleSessions === 8,
+  JSON.stringify(optInSubagent.body.value.stats.coverage),
+)
+
+const clearedRecent = await post({ action: 'clear-recent' })
+check(
+  'clear-recent empties the history',
+  clearedRecent.status === 200 &&
+    Array.isArray(clearedRecent.body.value.recent) &&
+    clearedRecent.body.value.recent.length === 0,
+  JSON.stringify(clearedRecent.body),
+)
+const afterRecentClear = await post({ action: 'recent' })
+check(
+  'the recent action stays empty after clearing',
+  afterRecentClear.body.value.recent.length === 0,
+  JSON.stringify(afterRecentClear.body.value.recent),
+)
+check(
+  'the cleared history is persisted as an empty array',
+  Array.isArray(JSON.parse(fs.readFileSync(historyFile, 'utf8'))) &&
+    JSON.parse(fs.readFileSync(historyFile, 'utf8')).length === 0,
+  fs.readFileSync(historyFile, 'utf8'),
 )
 
 // #endregion
@@ -640,6 +719,57 @@ await routes3[0].handler(
   { statusCode: 0, setHeader() {}, end(chunk) { savedWindow = String(chunk || '') } },
 )
 check('a fresh instance reads the saved window', JSON.parse(savedWindow).value.filters.turns === 0, savedWindow.slice(0, 200))
+
+/* ---- coverage: 405 eligible sessions hit the 400-session cap ---------------- */
+const manyLogs = []
+for (let index = 0; index < 405; index += 1) {
+  manyLogs.push(
+    makeSession('many-' + index, '批量会话 ' + index, 'C:/work/many', [
+      { user: '覆盖探针 ' + index, replies: [{ text: '覆盖探针回复 ' + index }] },
+    ]),
+  )
+}
+const manyRoutes = []
+apply(
+  {
+    ...ctx,
+    get(name) {
+      if (name === 'sessionQuery') {
+        return {
+          async listSessions() {
+            return manyLogs.map((log) => ({ header: log.header, live: false, persisted: true }))
+          },
+          async readSession(id) {
+            const log = manyLogs.find((entry) => entry.id === id)
+            if (log === undefined) throw new Error('missing ' + id)
+            return { header: log.header, inheritedEventCount: 0, events: log.events }
+          },
+        }
+      }
+      if (name === 'sessions') return { get: () => undefined, list: () => [] }
+      return undefined
+    },
+    webServer: {
+      register(definition) {
+        manyRoutes.push(definition)
+        return () => {}
+      },
+    },
+  },
+  { backgroundIndex: false, diskCache: false },
+)
+const cappedCoverage = (
+  await postTo(manyRoutes[0], { action: 'search', query: '覆盖探针', scope: 'all' })
+).body.value.stats.coverage
+check(
+  'coverage reports the 400-session cap instead of hiding it',
+  cappedCoverage.eligibleSessions === 405 &&
+    cappedCoverage.indexedSessions === 400 &&
+    cappedCoverage.sessionLimitHit === true &&
+    cappedCoverage.charLimitHit === false &&
+    cappedCoverage.incomplete === true,
+  JSON.stringify(cappedCoverage),
+)
 
 fs.rmSync(profileDir, { recursive: true, force: true })
 

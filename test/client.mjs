@@ -297,6 +297,13 @@ const zh = {
   'global.refresh': '刷新索引',
   'global.widen': '在全部范围中搜索',
   'global.recent': '最近搜索',
+  'global.clearRecent': '清除历史',
+  'global.coverage.excluded': '已排除 {count} 个子代理会话（可在插件设置中开启「包含子代理会话」）',
+  'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与检索',
+  'global.coverage.incompleteChars': '字符数达到上限：已索引 {indexed} / {eligible} 个会话，约覆盖 {used} / {budget} 字符',
+  'global.coverage.incompleteOther': '语料未完全覆盖：已索引 {indexed} / {eligible} 个会话',
+  'config.includeSubagents': '包含子代理会话',
+  'config.includeSubagentsHint': '默认关闭；开启后子代理会话会进入全局索引与结果',
   'global.firstIndex': '首次检索需要建立索引',
 }
 const t = (key, params) => {
@@ -386,9 +393,30 @@ const ctx = {
 
 const opened = []
 let lastSearchBody = null
+let lastAction = ''
+let lastOptionsBody = null
+let searchCoverageOverride = null
+let clearRecentCalls = 0
+const defaultCoverage = {
+  indexedSessions: 3,
+  eligibleSessions: 3,
+  excludedSubagents: 2,
+  sessionLimit: 400,
+  charsUsed: 1000,
+  charBudget: 8000000,
+  sessionLimitHit: false,
+  charLimitHit: false,
+  incomplete: false,
+}
 globalThis.fetch = async (url, init) => {
   const body = init === undefined || init.body === undefined ? {} : JSON.parse(init.body)
+  lastAction = body.action || ''
   if (body.action === 'search') lastSearchBody = body
+  if (body.action === 'save-options') lastOptionsBody = body
+  if (body.action === 'clear-recent') {
+    clearRecentCalls += 1
+    return { ok: true, status: 200, json: async () => ({ ok: true, value: { recent: [] } }) }
+  }
   /* The progress probe must terminate: an already-built index stops the page's polling. */
   if (body.action === 'status') {
     return {
@@ -454,7 +482,15 @@ globalThis.fetch = async (url, init) => {
         ],
       },
     ],
-    stats: { sessions: 1, questions: 1, paragraphs: 1, indexed: 3, truncated: false, tookMs: 7 },
+    stats: {
+      sessions: 1,
+      questions: 1,
+      paragraphs: 1,
+      indexed: 3,
+      truncated: false,
+      tookMs: 7,
+      coverage: searchCoverageOverride === null ? defaultCoverage : searchCoverageOverride,
+    },
     recent: body.action === 'recent' ? ['侧边栏'] : query === '' ? [] : [query],
   }
   return { ok: true, status: 200, json: async () => ({ ok: true, value }) }
@@ -623,6 +659,36 @@ check(
 )
 check('body registered under the type id', byName('sidebar.right.pane.tab').length === 1)
 
+// #region plugin settings card -------------------------------------------------
+
+const configEntry = byName('plugins.bundle.config').find((entry) => entry.options.key === 'dsh-chat-search')
+check('plugin settings card registered', configEntry !== undefined)
+if (configEntry !== undefined) {
+  const wrapper = configEntry.Component({ view: 'detail' })
+  let configTree = await settle('config-card', wrapper.type, wrapper.props)
+  const subagentSwitch = () =>
+    findAllInClass(configTree, 'dsh-cfg-switch').find((node) => node.props['aria-label'] === '包含子代理会话')
+  check('the settings card has the subagent switch', subagentSwitch() !== undefined)
+  check('the subagent switch is off by default', subagentSwitch() && subagentSwitch().props['aria-checked'] === false)
+  if (subagentSwitch()) {
+    subagentSwitch().props.onClick()
+    configTree = await settle('config-card', wrapper.type, wrapper.props)
+    check('the subagent switch turns on', subagentSwitch() && subagentSwitch().props['aria-checked'] === true)
+    const saveButton = findNode(configTree, 'dsh-cfg-save')
+    if (saveButton !== null) saveButton.props.onClick()
+    await settle('config-card', wrapper.type, wrapper.props)
+    check(
+      'saving the settings card sends includeSubagents',
+      lastOptionsBody !== null &&
+        lastOptionsBody.options !== undefined &&
+        lastOptionsBody.options.includeSubagents === true,
+      JSON.stringify(lastOptionsBody),
+    )
+  }
+}
+
+// #endregion
+
 // #region in-conversation panel -----------------------------------------------
 
 const bodyRegistration = byName('sidebar.right.pane.tab')[0]
@@ -733,6 +799,12 @@ check(
   pagePlain.includes('最近 14 天 · 至今 · 最近 30 轮') && !pageText.includes('filters.relative'),
   pageText.slice(0, 500),
 )
+check(
+  'the page says how many subagent sessions were excluded',
+  pagePlain.includes('已排除 2 个子代理会话（可在插件设置中开启「包含子代理会话」）'),
+  pageText.slice(0, 600),
+)
+check('the coverage notice is rendered with its own class', findAllInClass(pageTree, 'dsh-cg-coverage').length === 1)
 const findTag = (node, tag) => {
   if (node === null || node === undefined || node === false) return null
   if (Array.isArray(node)) {
@@ -819,6 +891,25 @@ check(
     opened[1].jump.hit.hitText === '侧边栏',
   JSON.stringify(opened[1] && opened[1].jump),
 )
+
+/* A bounded corpus must say so; the warning is separate from the result-count truncated notice. */
+searchCoverageOverride = {
+  ...defaultCoverage,
+  eligibleSessions: 405,
+  indexedSessions: 400,
+  excludedSubagents: 2,
+  sessionLimitHit: true,
+  incomplete: true,
+}
+const cappedTree = await settle('page-capped', page.Component, pageProps)
+const cappedText = flatten(cappedTree).join('|')
+check(
+  'the coverage warning names the session cap and its counts',
+  cappedText.includes('会话数达到上限：已索引 400 / 405 个会话，较早的会话未参与检索'),
+  cappedText.slice(-500),
+)
+check('the incomplete coverage uses the warning style', findAllInClass(cappedTree, 'dsh-cg-coverage--warn').length === 1)
+searchCoverageOverride = null
 
 // #endregion
 
@@ -980,6 +1071,19 @@ if (pageInput !== null) pageInput.props.onChange({ target: { value: '' } })
 pageTree = await settle('page', page.Component, pageProps)
 const idleText = flatten(pageTree).join('|')
 check('recent searches are offered', idleText.includes('最近搜索') && idleText.includes('侧边栏'), idleText.slice(0, 400))
+const recentClearButton = findNode(pageTree, 'dsh-cg-recent-clear')
+check('recent searches offer a clear action', recentClearButton !== null)
+if (recentClearButton !== null) {
+  recentClearButton.props.onClick()
+  pageTree = await settle('page', page.Component, pageProps)
+}
+const clearedIdleText = flatten(pageTree).join('|')
+check('the clear action asks the Host to clear history', clearRecentCalls === 1, String(clearRecentCalls))
+check(
+  'cleared history disappears from the idle page',
+  !clearedIdleText.includes('最近搜索') && !clearedIdleText.includes('清除历史'),
+  clearedIdleText.slice(0, 400),
+)
 
 // #endregion
 
