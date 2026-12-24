@@ -1,5 +1,19 @@
 # 更新记录
 
+## 1.4.0
+
+- **全局搜索默认不再包含子代理会话**：子代理也是独立的会话日志，数量可能远多于主对话（GitHub 反馈样本的 558 个日志中有 486 个是子代理）。它们会占用 400 会话 / 800 万字符的索引额度，把较早的主会话挤出索引，也会用大量非目标结果淹没主会话的结果。现在默认跳过 `origin: "subagent"` 的会话（旧日志以 `delegationDepth > 0` 兜底），不为它们建立索引；插件页新增「包含子代理会话」开关，需要时开启即可把它们重新纳入索引和结果。
+- **语料覆盖率可见**：全局页会说明被排除的子代理数量；达到 400 会话或 800 万字符上限时，直接显示已索引 / 符合条件的会话数与字符覆盖情况，不再让较早的会话静默消失。这与「仅显示前 30 个会话」的结果条数上限分开表达。
+- **查询历史可以清空**：最近搜索旁新增「清除历史」，清空页面与磁盘中的历史记录；之后的搜索会重新开始记录。
+- **跳转与命中稳定性**：从全局搜索跳转后不再丢失关键词高亮或右侧会话搜索的选中行；全局结果里的具体命中词可单独点击，整行点击默认选中第一处；从会话返回全局搜索不再误显示整页「正在建立索引…」；相对时间筛选摘要不再显示原始 `filters.relative`。
+
+**English**
+
+- **Global search excludes subagent sessions by default**: subagents are separate session logs and can far outnumber the conversations a reader owns (486 of 558 logs in the GitHub report were subagents). They consume the 400-session / 8-million-character index budget, push older top-level sessions out of the index, and flood results with non-target conversations. Subagent sessions (`origin: "subagent"`, with a `delegationDepth > 0` fallback for older logs) are now skipped and not indexed; turn on **Include subagent sessions** on the plugin page to bring them back into the index and results.
+- **Corpus coverage is visible**: the global page reports how many subagent sessions were excluded. When the 400-session or 8-million-character limit is reached, it shows how many eligible sessions were indexed and how much text is covered, instead of silently dropping older sessions. This is separate from the 30-session result display limit.
+- **Search history can be cleared**: **Clear history** next to Recent clears the page and the on-disk history; later searches start recording again.
+- **Jump and hit stability**: a global-to-conversation jump no longer loses keyword highlights or the picked row in the right-hand search panel; each hit in a global result can be clicked on its own, and clicking the row selects the first hit; returning to global search no longer flashes a full-page “Building the index…”; the relative filter summary no longer shows the raw `filters.relative` label.
+
 ## 1.3.3
 
 - **首次点击就生效**：会话搜索的结果已经出现、但对应的对话消息还没渲染出来时，点击不再像没反应。结果行会立刻保持选中并显示「正在定位并跳转…」，消息一行渲染出来就自动完成跳转，不需要再点第二次。需要更早历史时也会先短暂等待再自动翻页；连续点击时以最后一次为准。
