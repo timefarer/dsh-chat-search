@@ -99,9 +99,15 @@ Open `Plugins → Session search`:
 | Background index | On | Warms up ~1.5 s after launch, then checks every 15 s and refreshes in the background when older than 30 s. Off = build on search only |
 | Disk cache | On | Caches parsed sessions on disk so a restart re-reads only changed sessions. Off = neither read nor write it |
 | Ctrl/Cmd+F scope compatibility | On | When on, Ctrl/Cmd+F follows focus: inside a code/plain-text preview it finds in the file; in chat and other areas it opens conversation search. A shortcut already taken by another plugin is not affected by this switch. |
+| Include subagent sessions | Off | By default subagent sessions are not indexed; turn on to include them in global indexing and results |
 
 Shortcuts themselves are not duplicated here: manage them in Settings → General → Shortcuts, where
 conflicts are reported and keys can be rebound.
+
+**Why subagents are off by default**: subagent logs can far outnumber top-level conversations. They
+consume the 400-session / 8-million-character index budget, push older top-level sessions out, and
+flood results with non-target conversations. Turn on “Include subagent sessions” on the plugin page
+when you need to search subagent transcripts.
 
 Background refreshes are silent: they never show “Building the index…” or interrupt the current page.
 Only a cold start (no cache) and the manual “Refresh index” button show progress.
@@ -129,8 +135,9 @@ There are no external URLs, no telemetry, and no update checks.
 
 - Targets DSH `>=0.2.0-rc.1`; uses the official `slots` / `sidebar` / `shortcuts` / `webServer` /
   `sessionQuery` / `uiWorkspace` APIs, plus the `data-chat-node-key` and `data-chat-flow` DOM anchors.
-- The index is rebuilt at most every 30 s; corpora are capped at 400 sessions / 8M characters; one
-  response returns at most 30 sessions × 12 questions × 8 paragraphs.
+- The index is rebuilt at most every 30 s; corpora are capped at 400 sessions / 8M characters, and the
+  global page reports the actual coverage when a cap is hit. One response returns at most 30
+  sessions × 12 questions × 8 paragraphs.
 - No regex mode, no injected-context toggle, no HTTP search endpoint for other tools.
 - The first index build runs on the Host main thread; background maintenance only re-reads changed
   sessions.
