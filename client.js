@@ -222,6 +222,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       'opening.locateTurn': '正在定位到第 {turn} 轮…',
       'opening.locateTarget': '正在定位到目标位置…',
       'opening.locateFile': '正在定位文件…',
+      'opening.context': '{title} · 第 {turn} 轮',
+      'opening.waitHint': '完成后会自动继续，不需要重复点击',
       'opening.tip': '历史较长时需要一点时间',
       'jump.title': '正在跳到第 {turn} 轮…',
       'jump.hint': '正在定位并高亮命中内容',
@@ -374,6 +376,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       'opening.locateTurn': 'Locating turn {turn}…',
       'opening.locateTarget': 'Locating the target…',
       'opening.locateFile': 'Locating the file…',
+      'opening.context': '{title} · turn {turn}',
+      'opening.waitHint': 'It will continue automatically when ready — no need to click again',
       'opening.tip': 'Longer histories take a moment',
       'jump.title': 'Jumping to turn {turn}…',
       'jump.hint': 'Locating and highlighting the match',
@@ -740,12 +744,15 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark{cursor:pointer;transition:background-color .12s ease,box-shadow .12s ease}',
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark:hover{background:rgba(74,144,255,.24);box-shadow:0 0 0 1px rgba(74,144,255,.35)}',
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked,.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked:hover{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.45);color:inherit}',
-      /* Inline wait banners: same weight and spacing in the global page and the search panel. */
-      '.dsh-jump-banner{display:flex;align-items:center;gap:8px;min-width:0;margin:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:9px;background:rgba(74,144,255,.08);color:var(--dsw-alias-label-primary);font-size:12px;line-height:1.45;box-sizing:border-box}',
-      '.dsh-jump-banner-text{min-width:0;font-weight:500}',
-      '.dsh-jump-banner-dot{flex:none;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary))}',
-      '.dsh-jump-banner-target{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-weight:400}',
-      '.dsh-cg-body > .dsh-jump-banner{margin-bottom:8px}',
+      /* A long wait needs a clear, blocking signal; the scrim sits above both the page and its panel. */
+      '.dsh-jump-mask{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(15,23,42,.36);cursor:progress;overscroll-behavior:contain;animation:dsh-cg-mask-in .14s ease-out;outline:none}',
+      '.dsh-jump-mask-card{display:flex;align-items:flex-start;gap:14px;width:min(430px,calc(100vw - 48px));padding:20px 22px;border-radius:14px;box-sizing:border-box;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary);box-shadow:0 24px 70px rgba(0,0,0,.28)}',
+      '.dsh-jump-mask-spinner{display:inline-flex;flex:none;margin-top:2px;color:var(--dsw-alias-brand-primary)}',
+      '.dsh-jump-mask-spinner .dsh-spin{width:20px;height:20px}',
+      '.dsh-jump-mask-copy{display:flex;flex-direction:column;gap:4px;min-width:0}',
+      '.dsh-jump-mask-title{font-size:14px;font-weight:600;line-height:1.5}',
+      '.dsh-jump-mask-detail{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-jump-mask-note{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary))}',
       '.dsh-cg-page[data-jumping="true"] .dsh-cg-bar,.dsh-cg-page[data-jumping="true"] .dsh-cg-tree,.dsh-cg-page[data-jumping="true"] .dsh-cg-stats-actions{pointer-events:none}',
       '.dsh-csearch-root[data-jumping="true"] .dsh-csearch-head,.dsh-csearch-root[data-jumping="true"] .dsh-csearch-body{pointer-events:none}',
       '@keyframes dsh-cg-spin{to{transform:rotate(360deg)}}',
@@ -997,6 +1004,13 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
 
     function onOpeningChange(listener) {
       openingListeners.add(listener)
+      /* Deliver the current value on subscribe: a panel that mounts during the transition may have
+         missed the phase/landing publish between its first render and this effect. */
+      try {
+        listener(openingSnapshot())
+      } catch (error) {
+        console.error('[conversation-search] opening listener failed', error)
+      }
       return () => openingListeners.delete(listener)
     }
 
@@ -1038,8 +1052,66 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       return openingState.active && openingState.sessionId === sessionId
     }
 
-    /* Waits shorter than this are imperceptible; showing a banner for them would only flicker. */
-    const JUMP_WAIT_DELAY_MS = 150
+    /* Panel-started jumps can wait without an openingState (missing rows / Host history). */
+    const panelWaitState = { active: false, sessionId: '', label: '', token: 0 }
+    const panelWaitListeners = new Set()
+
+    function panelWaitSnapshot() {
+      return {
+        active: panelWaitState.active,
+        sessionId: panelWaitState.sessionId,
+        label: panelWaitState.label,
+        token: panelWaitState.token,
+      }
+    }
+
+    function publishPanelWait() {
+      const snapshot = panelWaitSnapshot()
+      for (const listener of panelWaitListeners) {
+        try {
+          listener(snapshot)
+        } catch (error) {
+          console.error('[conversation-search] panel wait listener failed', error)
+        }
+      }
+    }
+
+    function onPanelWaitChange(listener) {
+      panelWaitListeners.add(listener)
+      try {
+        listener(panelWaitSnapshot())
+      } catch (error) {
+        console.error('[conversation-search] panel wait listener failed', error)
+      }
+      return () => panelWaitListeners.delete(listener)
+    }
+
+    function beginPanelWait(sessionId, label) {
+      if (
+        panelWaitState.active &&
+        panelWaitState.sessionId === sessionId &&
+        panelWaitState.label === label
+      ) {
+        return
+      }
+      panelWaitState.active = true
+      panelWaitState.sessionId = sessionId
+      panelWaitState.label = label
+      panelWaitState.token += 1
+      publishPanelWait()
+    }
+
+    function endPanelWait(sessionId) {
+      if (!panelWaitState.active || panelWaitState.sessionId !== sessionId) return
+      panelWaitState.active = false
+      panelWaitState.sessionId = ''
+      panelWaitState.label = ''
+      panelWaitState.token += 1
+      publishPanelWait()
+    }
+
+    /* Waits shorter than this are imperceptible; showing a mask for them would only flicker. */
+    const JUMP_WAIT_DELAY_MS = 250
 
     /** True only once an in-flight jump has actually waited long enough to be worth reporting. */
     function useDelayedWait(waiting, token) {
@@ -4062,8 +4134,12 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       useEffect(() => onOpeningChange((next) => setOpening(next)), [])
       const externalWaiting = opening.active && opening.sessionId === sessionId && opening.kind !== ''
       const jumpLocked = externalWaiting || loadingTarget !== ''
-      const showWaitBanner = useDelayedWait(jumpLocked, String(opening.token) + ':' + loadingTarget)
-      const waitHeading = externalWaiting ? jumpWaitLabel(t, opening) : loadingHint || t('opening.locateTarget')
+      const localWaiting = loadingTarget !== ''
+      useEffect(() => {
+        if (!localWaiting) return undefined
+        beginPanelWait(sessionId, loadingHint || t('opening.locateTarget'))
+        return () => endPanelWait(sessionId)
+      }, [localWaiting, loadingHint, sessionId])
       const inputRef = useRef(null)
       const bodyRef = useRef(null)
       const pagesRequested = useRef(0)
@@ -4403,15 +4479,16 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       useEffect(
         () =>
           onJumpOutcome((sessionIdOfJump, ok) => {
-            if (sessionIdOfJump !== sessionId || !panelJump.current) return
+            if (sessionIdOfJump !== sessionId) return
+            const wasPanelJump = panelJump.current
             panelJump.current = false
-            setLoadingTarget('')
+            if (wasPanelJump) setLoadingTarget('')
             if (ok) {
-              setError('')
+              if (wasPanelJump) setError('')
               return
             }
             setError(t('jump.timeout'))
-            breakHistory()
+            if (wasPanelJump) breakHistory()
           }),
         [sessionId, t, breakHistory],
       )
@@ -4676,14 +4753,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
                     : t('shortcut.conflict', { keys: shortcutNotice.keys, ids: shortcutNotice.ids.join(', ') }),
                 ),
               ),
-          showWaitBanner
-            ? h(
-                'div',
-                { className: 'dsh-csearch-banner dsh-csearch-jump dsh-jump-banner', role: 'status', 'aria-live': 'polite' },
-                spinner('sm'),
-                h('span', { className: 'dsh-jump-banner-text' }, waitHeading),
-              )
-            : null,
           showBanner
             ? h(
                 'div',
@@ -4814,8 +4883,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
         if (!snapshot.active) setPendingRow('')
       }), [])
       const jumpLocked = opening.active
-      const showJumpBanner = useDelayedWait(jumpLocked, opening.token)
-      const jumpBannerLabel = jumpWaitLabel(t, opening)
       const abortRef = useRef(null)
       const inputRef = useRef(null)
       const pageRef = useRef(null)
@@ -5720,20 +5787,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
         h(
           'div',
           { className: 'dsh-cg-body', ref: bodyRef, onKeyDown: onListKeyDown },
-          showJumpBanner
-            ? h(
-                'div',
-                { className: 'dsh-jump-banner dsh-cg-jump-banner', role: 'status', 'aria-live': 'polite' },
-                spinner('sm'),
-                h('span', { className: 'dsh-jump-banner-text' }, jumpBannerLabel),
-                opening.title === ''
-                  ? null
-                  : h('span', { className: 'dsh-jump-banner-dot', 'aria-hidden': 'true' }, '·'),
-                opening.title === ''
-                  ? null
-                  : h('span', { className: 'dsh-jump-banner-target' }, opening.title),
-              )
-            : null,
           stats === null
             ? null
             : h(
@@ -5823,6 +5876,67 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
               ),
           stats === null || sessions.length === 0 ? null : h('div', { className: 'dsh-cg-legend' }, t('global.legend')),
           firstBuild ? progressBlock : body,
+        ),
+      )
+    }
+
+    /**
+     * The frame-wide blocking wait for a jump. It lives above the page and the right sidebar, so a
+     * shift from the global page to a conversation cannot lose the notice, and the state it reads
+     * is always the current one (including a publish that raced its mount).
+     */
+    function JumpMask(props) {
+      const t = props.t
+      const [opening, setOpening] = useState(() => openingSnapshot())
+      const [panelWait, setPanelWait] = useState(() => panelWaitSnapshot())
+      useEffect(() => onOpeningChange((next) => setOpening(next)), [])
+      useEffect(() => onPanelWaitChange((next) => setPanelWait(next)), [])
+      const globalWait = opening.active
+      const localWait = !globalWait && panelWait.active
+      const waiting = globalWait || localWait
+      const token = globalWait ? 'opening:' + opening.token : 'panel:' + panelWait.token
+      const visible = useDelayedWait(waiting, token)
+      const maskRef = useRef(null)
+      useEffect(() => {
+        if (!visible) return
+        const node = maskRef.current
+        if (node !== null && node !== undefined && typeof node.focus === 'function') node.focus()
+      }, [visible, token])
+      if (!visible) return null
+      const heading = globalWait ? jumpWaitLabel(t, opening) : panelWait.label || t('opening.locateTarget')
+      const detail =
+        globalWait && opening.title !== ''
+          ? opening.kind !== '' && typeof opening.turn === 'number'
+            ? t('opening.context', { title: opening.title, turn: opening.turn })
+            : opening.title
+          : ''
+      return h(
+        'div',
+        {
+          className: 'dsh-jump-mask',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-busy': 'true',
+          'aria-label': heading,
+          tabIndex: -1,
+          ref: maskRef,
+          onKeyDown: (event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          },
+          onContextMenu: (event) => event.preventDefault(),
+        },
+        h(
+          'div',
+          { className: 'dsh-jump-mask-card' },
+          h('span', { className: 'dsh-jump-mask-spinner' }, spinner()),
+          h(
+            'div',
+            { className: 'dsh-jump-mask-copy' },
+            h('strong', { className: 'dsh-jump-mask-title' }, heading),
+            detail === '' ? null : h('span', { className: 'dsh-jump-mask-detail' }, detail),
+            h('span', { className: 'dsh-jump-mask-note' }, t('opening.waitHint')),
+          ),
         ),
       )
     }
@@ -6021,6 +6135,18 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
             ),
           ),
         'conversation-search: global panel',
+      )
+
+      /* The blocking wait lives above pages: it must survive the global → conversation switch. */
+      ctx.effect(
+        () =>
+          ctx.slots.inject('shell.overlay', () =>
+            ctx.slots.register(
+              { name: 'shell.overlay', id: 'conversation-search:opening', locale: NS },
+              JumpMask,
+            ),
+          ),
+        'conversation-search: jump mask',
       )
 
       /* A headless seat that performs one pending jump after its Session has loaded. */

@@ -8,7 +8,7 @@
 - **跳转与命中稳定性**：从全局搜索跳转后不再丢失关键词高亮或右侧会话搜索的选中行；全局结果里的具体命中词可单独点击，整行点击默认选中第一处；从会话返回全局搜索不再误显示整页「正在建立索引…」；相对时间筛选摘要不再显示原始 `filters.relative`。
 - **返回全局搜索不再卡在「检索中…」**：带着已有结果返回全局页时改为后台静默刷新；复核期间已显示的结果不会变暗、也不会出现加载提示。清空或切换查询会取消上一次尚未返回的请求；请求 30 秒未返回会退出加载并提示重试。
 - **插件页控件更清晰**：默认时间范围与轮次输入框改为更明显的 1px 边框，并补上悬停/聚焦反馈。
-- **跳转等待提示改为内嵌横幅**：去掉悬浮顶部提示与全屏蒙版。全局搜索在真正等待时于结果区显示「正在打开会话并定位…」；进入会话后由搜索面板顶部显示「正在定位到第 N 段…」直到落地（N 是结果行里的段落号，不是轮次号）。横幅只在等待超过 150ms 后出现，瞬时完成不闪；等待期间锁住会中断跳转的搜索输入与结果点击，不再遮住整个页面。
+- **跳转等待改为可拦截的进度蒙版**：等待超过 250ms 时，在窗口中央显示遮罩 + 转圈 + 精确阶段文案（「正在打开会话并定位…」→「正在定位到第 N 段…」，N 是结果行里的段落号，并附会话名与轮次），真正落地后立即收起。蒙版由 frame overlay 持有，跨全局页与会话页持续存在并拦截操作，修复了「点击后没有提示」「切到会话后提示仍在说正在打开」「跳转完成后仍提示并禁用面板」这几类状态错乱；快路径不闪蒙版，等待期间不会重复触发跳转，超时失败会在搜索面板中显示。
 
 **English**
 
@@ -18,7 +18,7 @@
 - **Jump and hit stability**: a global-to-conversation jump no longer loses keyword highlights or the picked row in the right-hand search panel; each hit in a global result can be clicked on its own, and clicking the row selects the first hit; returning to global search no longer flashes a full-page “Building the index…”; the relative filter summary no longer shows the raw `filters.relative` label.
 - **Returning to global search no longer sticks on “Searching…”**: with a remembered result, the first pass after returning revalidates silently; the displayed tree is neither dimmed nor accompanied by a loading pulse while it revalidates. Clearing or changing the query aborts an older in-flight request; a search still pending after 30 seconds leaves the loading state and offers a retry.
 - **Clearer plugin-page controls**: the default time-range selector and turns field now use a stronger 1px border with hover and focus feedback.
-- **Jump-wait feedback is now an inline banner**: the floating top toast and the full-screen mask are gone. A genuinely waited-for global jump shows “Opening the session and locating…” inside the results column; once the Session opens, the search panel shows “Locating paragraph N…” until landing (N is the paragraph number from the result row, not the turn number). The banner appears only after 150 ms of waiting so instant jumps do not flash, and search/result interactions that could interrupt the jump are locked while it runs.
+- **Jump waits now use a blocking progress mask**: after 250 ms of waiting, a window-centred scrim shows a spinner and precise stage copy (“Opening the session and locating…” → “Locating paragraph N…”, where N is the paragraph number from the result row, plus the session name and turn). It clears when the jump actually lands. The mask lives in the frame overlay, so it survives the global-page → conversation switch, blocks input that could interrupt the jump, and avoids stale “Opening…” or stuck-disabled-panel states. Fast jumps never flash it, a second jump cannot start while it is up, and a timeout failure is reported in the search panel.
 
 ## 1.3.3
 
