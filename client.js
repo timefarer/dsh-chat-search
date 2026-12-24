@@ -691,14 +691,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
       '.dsh-cg-snippet mark.dsh-csearch-hitmark--picked,.dsh-cg-snippet mark.dsh-csearch-hitmark--picked:hover{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.45);color:inherit}',
       '.dsh-cg-build{margin-left:8px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:400;vertical-align:middle}',
       '.dsh-csearch-build{margin-top:6px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:10px;align-self:center}',
-      '.dsh-cg-recent{display:flex;flex-direction:column;align-items:stretch;gap:8px;max-width:420px;margin:16px auto 0;text-align:left}',
-      '.dsh-cg-recent-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px}',
-      '.dsh-cg-recent-label{color:var(--dsw-alias-label-secondary);font-size:12px}',
-      '.dsh-cg-recent-list{display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap}',
+      '.dsh-cg-recent{display:flex;align-items:center;gap:8px;min-width:0;min-height:24px;margin:8px 2px 2px;text-align:left}',
+      '.dsh-cg-recent-label{flex:none;color:var(--dsw-alias-label-secondary);font-size:12px}',
+      '.dsh-cg-recent-list{display:flex;align-items:center;gap:6px;min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}',
+      '.dsh-cg-recent-list::-webkit-scrollbar{display:none}',
       '.dsh-cg-recent-empty{color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary));font-size:12px;line-height:24px;opacity:.8}',
-      '.dsh-cg-recent-item{height:26px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}',
+      '.dsh-cg-recent-item{flex:none;height:24px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:22px;cursor:pointer}',
       '.dsh-cg-recent-item:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}',
-      '.dsh-cg-recent-clear{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);opacity:.55;cursor:pointer;transition:color .12s ease,opacity .12s ease,background-color .12s ease}',
+      '.dsh-cg-recent-clear{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);opacity:.55;cursor:pointer;transition:color .12s ease,opacity .12s ease,background-color .12s ease}',
       '.dsh-cg-recent-clear:hover{color:var(--dsw-alias-label-primary);opacity:1;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08))}',
       '.dsh-cg-recent-clear svg{width:14px;height:14px}',
       '.dsh-cg-coverage{margin:2px 0 8px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08));color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
@@ -5459,37 +5459,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
           { className: 'dsh-cg-state' },
           h('strong', null, t('global.idle')),
           buildBar,
-          h(
-            'div',
-            { className: 'dsh-cg-recent' },
-            h(
-              'div',
-              { className: 'dsh-cg-recent-head' },
-              h('span', { className: 'dsh-cg-recent-label' }, t('global.recent')),
-              recent.length === 0
-                ? null
-                : h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'dsh-cg-recent-clear',
-                      title: t('global.clearRecent'),
-                      'aria-label': t('global.clearRecent'),
-                      onClick: onClearRecent,
-                    },
-                    h(IconTrash, null),
-                  ),
-            ),
-            recent.length === 0
-              ? h('span', { className: 'dsh-cg-recent-empty' }, t('global.noRecent'))
-              : h(
-                  'div',
-                  { className: 'dsh-cg-recent-list' },
-                  recent.map((entry) =>
-                    h('button', { type: 'button', className: 'dsh-cg-recent-item', key: entry, onClick: () => pickRecent(entry) }, entry),
-                  ),
-                ),
-          ),
         )
       } else if (status === 'error' && result === null) {
         body = h(
@@ -5584,6 +5553,39 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
                   ),
             ),
           ),
+          query.trim() === ''
+            ? h(
+                'div',
+                { className: 'dsh-cg-recent' },
+                h('span', { className: 'dsh-cg-recent-label' }, t('global.recent')),
+                recent.length === 0
+                  ? h('span', { className: 'dsh-cg-recent-empty' }, t('global.noRecent'))
+                  : h(
+                      'div',
+                      { className: 'dsh-cg-recent-list' },
+                      recent.map((entry) =>
+                        h(
+                          'button',
+                          { type: 'button', className: 'dsh-cg-recent-item', key: entry, onClick: () => pickRecent(entry) },
+                          entry,
+                        ),
+                      ),
+                    ),
+                recent.length === 0
+                  ? null
+                  : h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dsh-cg-recent-clear',
+                        title: t('global.clearRecent'),
+                        'aria-label': t('global.clearRecent'),
+                        onClick: onClearRecent,
+                      },
+                      h(IconTrash, null),
+                    ),
+              )
+            : null,
           h(
             'div',
             { className: 'dsh-cg-scopes', role: 'radiogroup', 'aria-label': t('global.scope.label') },

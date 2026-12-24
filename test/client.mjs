@@ -822,6 +822,7 @@ check(
   pageText.slice(0, 600),
 )
 check('the coverage notice is rendered with its own class', findAllInClass(pageTree, 'dsh-cg-coverage').length === 1)
+check('recent history is hidden while results are shown', findNode(pageTree, 'dsh-cg-recent') === null)
 const findTag = (node, tag) => {
   if (node === null || node === undefined || node === false) return null
   if (Array.isArray(node)) {
@@ -1118,6 +1119,14 @@ if (pageInput !== null) pageInput.props.onChange({ target: { value: '' } })
 pageTree = await settle('page', page.Component, pageProps)
 const idleText = flatten(pageTree).join('|')
 check('recent searches are offered', idleText.includes('最近搜索') && idleText.includes('侧边栏'), idleText.slice(0, 400))
+const idleBar = findNode(pageTree, 'dsh-cg-bar')
+const idleState = findNode(pageTree, 'dsh-cg-state')
+check(
+  'recent history sits in a single row directly under the search bar',
+  idleBar !== null &&
+    findNode(idleBar, 'dsh-cg-recent') !== null &&
+    (idleState === null || !flatten(idleState).join('|').includes('最近搜索')),
+)
 const recentClearButton = findNode(pageTree, 'dsh-cg-recent-clear')
 check(
   'recent searches offer a compact clear icon',
