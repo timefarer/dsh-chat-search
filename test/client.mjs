@@ -298,6 +298,8 @@ const zh = {
   'global.widen': '在全部范围中搜索',
   'global.recent': '最近搜索',
   'global.clearRecent': '清除历史',
+  'global.noRecent': '暂无搜索记录',
+  'global.timeout': '检索超时，请重试',
   'global.coverage.excluded': '已排除 {count} 个子代理会话（可在插件设置中开启「包含子代理会话」）',
   'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与检索',
   'global.coverage.incompleteChars': '字符数达到上限：已索引 {indexed} / {eligible} 个会话，约覆盖 {used} / {budget} 字符',
@@ -396,6 +398,7 @@ let lastSearchBody = null
 let lastAction = ''
 let lastOptionsBody = null
 let searchCoverageOverride = null
+let searchDelayMs = 0
 let clearRecentCalls = 0
 const defaultCoverage = {
   indexedSessions: 3,
@@ -412,6 +415,11 @@ globalThis.fetch = async (url, init) => {
   const body = init === undefined || init.body === undefined ? {} : JSON.parse(init.body)
   lastAction = body.action || ''
   if (body.action === 'search') lastSearchBody = body
+  if (body.action === 'search' && searchDelayMs > 0) {
+    const wait = searchDelayMs
+    searchDelayMs = 0
+    await new Promise((resolve) => setTimeout(resolve, wait))
+  }
   if (body.action === 'save-options') lastOptionsBody = body
   if (body.action === 'clear-recent') {
     clearRecentCalls += 1
@@ -625,6 +633,14 @@ if (!/\.dsh-csearch-item--picked\{[^}]*rgba\(74,\s*144,\s*255/.test(code)) {
 /* A picked snippet occurrence in either list is blue; the global page has its own container class. */
 if (!/\.dsh-cg-snippet mark\.dsh-csearch-hitmark--picked[^{]*\{[^}]*rgba\(74,\s*144,\s*255/.test(code)) {
   console.error('FAIL: the global page does not mark the picked hit blue')
+  process.exit(1)
+}
+/* The two settings controls need a stronger border than the host's faint dividers. */
+if (
+  !/\.dsh-cfg-select-trigger\{[^}]*border:1px solid/.test(code) ||
+  !/\.dsh-cfg-input\{[^}]*border:1px solid/.test(code)
+) {
+  console.error('FAIL: settings controls still use a faint border')
   process.exit(1)
 }
 
@@ -892,6 +908,21 @@ check(
   JSON.stringify(opened[1] && opened[1].jump),
 )
 
+/* Returning to the page with a remembered result revalidates in the background; showing a
+   "检索中…" pulse there made a healthy page look stuck. */
+searchDelayMs = 900
+renderComponent('page-silent', page.Component, pageProps)
+await new Promise((resolve) => setTimeout(resolve, 460))
+const silentTree = renderComponent('page-silent', page.Component, pageProps)
+check(
+  're-entering with a remembered result revalidates without a loading pulse',
+  findAllInClass(silentTree, 'dsh-cg-pulse').length === 0 && flatten(silentTree).join('|').includes('侧边栏'),
+  flatten(silentTree).join('|').slice(-300),
+)
+await new Promise((resolve) => setTimeout(resolve, 900))
+searchDelayMs = 0
+await settle('page-silent', page.Component, pageProps)
+
 /* A bounded corpus must say so; the warning is separate from the result-count truncated notice. */
 searchCoverageOverride = {
   ...defaultCoverage,
@@ -901,6 +932,8 @@ searchCoverageOverride = {
   sessionLimitHit: true,
   incomplete: true,
 }
+renderComponent('page-capped', page.Component, pageProps)
+await new Promise((resolve) => setTimeout(resolve, 500))
 const cappedTree = await settle('page-capped', page.Component, pageProps)
 const cappedText = flatten(cappedTree).join('|')
 check(
@@ -1072,7 +1105,10 @@ pageTree = await settle('page', page.Component, pageProps)
 const idleText = flatten(pageTree).join('|')
 check('recent searches are offered', idleText.includes('最近搜索') && idleText.includes('侧边栏'), idleText.slice(0, 400))
 const recentClearButton = findNode(pageTree, 'dsh-cg-recent-clear')
-check('recent searches offer a clear action', recentClearButton !== null)
+check(
+  'recent searches offer a compact clear icon',
+  recentClearButton !== null && recentClearButton.props['aria-label'] === '清除历史',
+)
 if (recentClearButton !== null) {
   recentClearButton.props.onClick()
   pageTree = await settle('page', page.Component, pageProps)
@@ -1080,8 +1116,11 @@ if (recentClearButton !== null) {
 const clearedIdleText = flatten(pageTree).join('|')
 check('the clear action asks the Host to clear history', clearRecentCalls === 1, String(clearRecentCalls))
 check(
-  'cleared history disappears from the idle page',
-  !clearedIdleText.includes('最近搜索') && !clearedIdleText.includes('清除历史'),
+  'clearing keeps the recent title and shows the empty state',
+  clearedIdleText.includes('最近搜索') &&
+    clearedIdleText.includes('暂无搜索记录') &&
+    findNode(pageTree, 'dsh-cg-recent-clear') === null &&
+    findAllInClass(pageTree, 'dsh-cg-recent-item').length === 0,
   clearedIdleText.slice(0, 400),
 )
 
