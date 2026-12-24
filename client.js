@@ -664,6 +664,9 @@ window.__ModuleLoader__.load({
       '.dsh-cg-snippet{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.65;overflow-wrap:anywhere}',
       '.dsh-cg-files{display:flex;flex-wrap:wrap;gap:4px}',
       '.dsh-cg-page mark{padding:0 1px;border-radius:2px;background:rgba(255,199,0,.45);color:inherit}',
+      '.dsh-cg-snippet mark.dsh-csearch-hitmark{cursor:pointer;transition:background-color .12s ease,box-shadow .12s ease}',
+      '.dsh-cg-snippet mark.dsh-csearch-hitmark:hover{background:rgba(74,144,255,.24);box-shadow:0 0 0 1px rgba(74,144,255,.35)}',
+      '.dsh-cg-snippet mark.dsh-csearch-hitmark--picked,.dsh-cg-snippet mark.dsh-csearch-hitmark--picked:hover{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.45);color:inherit}',
       '.dsh-cg-build{margin-left:8px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:400;vertical-align:middle}',
       '.dsh-csearch-build{margin-top:6px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:10px;align-self:center}',
       '.dsh-cg-recent{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:12px}',
@@ -831,7 +834,7 @@ window.__ModuleLoader__.load({
     const panelSearches = new Map()
     const panelSearchListeners = new Set()
 
-    function requestPanelSearch(sessionId, query, scope, filters, anchor) {
+    function requestPanelSearch(sessionId, query, scope, filters, anchor, hitIndex) {
       if (typeof query !== 'string' || query.trim() === '') return
       panelSearches.set(sessionId, {
         query,
@@ -839,6 +842,8 @@ window.__ModuleLoader__.load({
         filters: filters === undefined || filters === null ? null : normalizeFilters(filters),
         /* The paragraph the jump landed on: the panel marks that row, so both lists agree. */
         anchor: typeof anchor === 'string' ? anchor : '',
+        /* Which highlighted occurrence the jump targeted; the row's snippet marks the same one. */
+        hitIndex: typeof hitIndex === 'number' && hitIndex >= 0 ? hitIndex : -1,
       })
       for (const listener of panelSearchListeners) {
         try {
@@ -868,7 +873,7 @@ window.__ModuleLoader__.load({
     }
 
     /** What the global page shows when the reader comes back to it. */
-    const globalMemory = { query: '', scope: 'all', result: null, status: 'idle', error: '', picked: '' }
+    const globalMemory = { query: '', scope: 'all', result: null, status: 'idle', error: '', picked: '', pickedHit: 0, indexBuilt: null }
 
     /** Recent global queries, newest first; page memory only, never persisted. */
     const recentQueries = []
@@ -1139,7 +1144,7 @@ window.__ModuleLoader__.load({
           until: filters.until === '' ? t('filters.unlimited') : shortDate(filters.until),
         })
       } else {
-        range = t('filters.relative', { days: filters.days || 14 }) + ' · ' + t('filters.today')
+        range = t('filters.lastDays', { days: filters.days || 14 }) + ' · ' + t('filters.today')
       }
       return filters.turns > 0 ? range + ' · ' + t('filters.summary.turns', { count: filters.turns }) : range
     }
@@ -2355,6 +2360,21 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * The ranges can still point at attached text while the highlight registry has been cleared
+     * by a cleanup from another search panel or by a query reset. Ranges alone are not proof the
+     * marks are visible, so a replay pass also checks that the painted layer still exists.
+     */
+    function nativePaintsPresent() {
+      if (!nativeHighlightsAvailable()) return highlightLayer !== null
+      try {
+        if (typeof CSS.highlights.has !== 'function') return true
+        return CSS.highlights.has(HIGHLIGHT) || CSS.highlights.has(SELECTED)
+      } catch (error) {
+        return true
+      }
+    }
+
+    /**
      * Mark one row: the landed paragraph keeps its left blue rail (paintSelection), then the
      * matched words are highlighted in amber.
      *
@@ -2630,7 +2650,7 @@ window.__ModuleLoader__.load({
           const rows = rowsOf(nodeKey)
           const row = rows[0]
           if (row === undefined) return
-          if (lastPaint.key !== nodeKey || !rangesAlive(lastPaint.ranges)) {
+          if (lastPaint.key !== nodeKey || !rangesAlive(lastPaint.ranges) || !nativePaintsPresent()) {
             /* Only the first pass scrolls; later passes exist for the marker alone. */
             const ranges = paintHighlight(row, words, conversationScrollerOf(row), anchor, focus)
             lastPaint = { key: nodeKey, ranges, anchor, focus, words }
@@ -3310,7 +3330,14 @@ window.__ModuleLoader__.load({
       if (jump !== null && jump !== undefined && typeof jump.seq === 'number') requestThrough(ctx, sessionId, jump.seq)
       /* Mirror the page's query into the panel so both entries behave the same afterwards. */
       if (jump !== null && jump !== undefined && typeof jump.query === 'string' && jump.query.trim() !== '') {
-        requestPanelSearch(sessionId, jump.query, panelScopeOf(jump.scope), jump.filters, jump.paragraph)
+        requestPanelSearch(
+          sessionId,
+          jump.query,
+          panelScopeOf(jump.scope),
+          jump.filters,
+          jump.paragraph,
+          typeof jump.hitIndex === 'number' ? jump.hitIndex : -1,
+        )
         /* Opening the tab right away is only the fast path: a cross-Session switch can remount the
            sidebar after this call, so the request stays pending until the Session is actually open. */
         requestPanelOpen(sessionId)
@@ -4011,7 +4038,7 @@ window.__ModuleLoader__.load({
           /* The jump names the paragraph it landed on: mark that row once the results are in. */
           setPickedAnchor(typeof request.anchor === 'string' ? request.anchor : '')
           setPickedRow('')
-          setPickedHit(-1)
+          setPickedHit(typeof request.hitIndex === 'number' ? request.hitIndex : -1)
         }
         apply(takePanelSearch(sessionId))
         return onPanelSearchRequest((target) => {
@@ -4024,6 +4051,13 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (lastQuery.current === query) return
         lastQuery.current = query
+        /* The mirrored query is the jump's own search, not the reader typing: clearing here
+           wiped the picked row and the keywords the landing had just painted. Read the marker
+           as consumed so a later manual change still clears normally. */
+        if (mirrored.current) {
+          mirrored.current = false
+          return
+        }
         pendingPick.current = null
         setLoadingTarget('')
         setPickedAnchor('')
@@ -4157,6 +4191,7 @@ window.__ModuleLoader__.load({
       )
 
       const onClear = useCallback(() => {
+        mirrored.current = false
         setQuery('')
         storeQuery(sessionId, '')
         const input = inputRef.current
@@ -4624,7 +4659,9 @@ window.__ModuleLoader__.load({
       const [refreshing, setRefreshing] = useState(false)
       /* First-build progress, polled from the Host while the corpus is still being assembled. */
       const [build, setBuild] = useState(null)
-      const [indexBuilt, setIndexBuilt] = useState(null)
+      /* A built index outlives this component: coming back from a conversation must not flash
+         the "building" workspace just because this mount has not heard from the Host yet. */
+      const [indexBuilt, setIndexBuilt] = useState(() => globalMemory.indexBuilt)
       /* One-shot confirmation after the first build, then it disappears again. */
       const [readyNotice, setReadyNotice] = useState(null)
       /* The row whose jump is in flight: it spins in place, so feedback never depends on the overlay. */
@@ -4660,6 +4697,7 @@ window.__ModuleLoader__.load({
               setBuild(next)
               const built = typeof value.builtAt === 'number' && value.builtAt > 0
               setIndexBuilt(built)
+              globalMemory.indexBuilt = built
               if (refreshing || (next !== null && next.active === true) || !built) timer = setTimeout(tick, 500)
             },
             () => {
@@ -4721,6 +4759,9 @@ window.__ModuleLoader__.load({
               setRefreshing(false)
               setError('')
               setExpanded(defaultOpen(value))
+              /* A complete search proves the index exists; remember it for the next mount. */
+              globalMemory.indexBuilt = true
+              setIndexBuilt(true)
               globalMemory.result = value
               globalMemory.status = 'ready'
               globalMemory.error = ''
@@ -4927,12 +4968,22 @@ window.__ModuleLoader__.load({
       )
       /* The row that was opened last stays marked, so coming back to this page shows where you went. */
       const [picked, setPicked] = useState(() => globalMemory.picked || '')
+      const [pickedHit, setPickedHit] = useState(() => globalMemory.pickedHit || 0)
       const pickKey = (session, question, paragraph) => session.id + '|' + question.seq + '|' + paragraph.anchor
       const openParagraph = useCallback(
-        (session, question, paragraph) => {
+        (session, question, paragraph, segments, hitIndex) => {
+          const wantedHit = typeof hitIndex === 'number' && hitIndex >= 0 ? hitIndex : 0
+          const parts = Array.isArray(segments)
+            ? segments
+            : segmentsOf(displayMarkdown(typeof paragraph.text === 'string' ? paragraph.text : ''), resultWords)
+          /* A row click means its first hit; a mark click names its own occurrence. Carrying the
+             context into the landing is what lets the conversation paint that exact hit blue. */
+          const focus = hitFocusOf({ kind: paragraph.kind, segments: parts }, wantedHit)
           setPendingRow(question.seq + ':' + paragraph.index)
           setPicked(pickKey(session, question, paragraph))
+          setPickedHit(wantedHit)
           globalMemory.picked = pickKey(session, question, paragraph)
+          globalMemory.pickedHit = wantedHit
           openTarget(
             session.id,
             {
@@ -4946,6 +4997,8 @@ window.__ModuleLoader__.load({
               query: jumpQuery,
               scope,
               filters,
+              hit: focus,
+              hitIndex: focus === null ? -1 : wantedHit,
             },
             titleOf(session),
           )
@@ -4957,11 +5010,12 @@ window.__ModuleLoader__.load({
         const files = Array.isArray(paragraph.outputFiles) ? paragraph.outputFiles : []
         const fileOnly = paragraph.kind === 'file'
         const segments = segmentsOf(displayMarkdown(typeof paragraph.text === 'string' ? paragraph.text : ''), resultWords)
+        const isPicked = picked !== '' && picked === pickKey(session, question, paragraph)
         return h(
           'button',
           {
             type: 'button',
-            className: picked !== '' && picked === pickKey(session, question, paragraph) ? 'dsh-cg-para dsh-cg-para--picked' : 'dsh-cg-para',
+            className: isPicked ? 'dsh-cg-para dsh-cg-para--picked' : 'dsh-cg-para',
             key: question.seq + ':' + paragraph.index,
             'data-csearch-row': '',
             title: t('jump.paraHint'),
@@ -4986,9 +5040,17 @@ window.__ModuleLoader__.load({
                 { className: 'dsh-cg-files' },
                 files.map((name) =>
                   h('span', { className: 'dsh-cg-file', 'data-kind': 'out', key: name, title: name }, markSegments(segmentsOf(name, resultWords))),
-                ),
-              )
-            : h('span', { className: 'dsh-cg-snippet' }, markSegments(segments)),
+              ),
+            )
+            : h(
+                'span',
+                { className: 'dsh-cg-snippet' },
+                markSegments(segments, {
+                  onHit: (hit) => openParagraph(session, question, paragraph, segments, hit),
+                  selectedHit: isPicked ? pickedHit : -1,
+                  hitTitle: t('jump.hitHint'),
+                }),
+              ),
         )
       }
 
@@ -5243,7 +5305,11 @@ window.__ModuleLoader__.load({
       /* Before the first status answer we do not know whether an index exists, so start in the
          building shape instead of flashing the idle page (and its hint) for one frame. */
       const indexUnknown = indexBuilt === null && build === null
-      const firstBuild = indexUnknown || (indexBuilt !== true && (building || status === 'loading'))
+      /* Only replace the workspace with the build placeholder when there is no previous result
+         to show. A remount after a jump starts before its status poll answers; treating that
+         unknown state as "first build" hid remembered results behind "正在建立索引…" every time. */
+      const firstBuild =
+        result === null && (indexUnknown || (indexBuilt !== true && (building || status === 'loading')))
       const refreshingNow = indexBuilt === true && (building || refreshing)
       const indeterminateBar = h(
         'div',
