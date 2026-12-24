@@ -586,6 +586,11 @@ if (!/\.dsh-csearch-item--picked\{[^}]*rgba\(74,\s*144,\s*255/.test(code)) {
   console.error('FAIL: the panel does not mark the picked row')
   process.exit(1)
 }
+/* A picked snippet occurrence in either list is blue; the global page has its own container class. */
+if (!/\.dsh-cg-snippet mark\.dsh-csearch-hitmark--picked[^{]*\{[^}]*rgba\(74,\s*144,\s*255/.test(code)) {
+  console.error('FAIL: the global page does not mark the picked hit blue')
+  process.exit(1)
+}
 
 plugin.apply(ctx)
 
@@ -710,11 +715,24 @@ check(
   pageInput === null ? 'no input' : String(pageInput.props.placeholder),
 )
 check('subtitle names the four match targets', indexedIdleText.includes('标题、问题、段落与文件'), indexedIdleText.slice(0, 260))
+/* The Host index is long-lived; remounting the page after a jump must not show the first-build
+   workspace again just because this component's state starts empty. */
+const remountTree = renderComponent('page-remount', page.Component, pageProps)
+check(
+  'a remount knows the index is already built',
+  !flatten(remountTree).join('|').includes('正在建立索引'),
+  flatten(remountTree).join('|').slice(0, 300),
+)
 
 if (pageInput !== null) pageInput.props.onChange({ target: { value: '侧边栏' } })
 pageTree = await settle('page', page.Component, pageProps)
 const pageText = flatten(pageTree).join('|')
 const pagePlain = pageText.replace(/\|/g, '')
+check(
+  'the relative filter summary uses its label, not a raw i18n key',
+  pagePlain.includes('最近 14 天 · 至今 · 最近 30 轮') && !pageText.includes('filters.relative'),
+  pageText.slice(0, 500),
+)
 const findTag = (node, tag) => {
   if (node === null || node === undefined || node === false) return null
   if (Array.isArray(node)) {
@@ -777,6 +795,29 @@ check(
   'jump mirrors the page filter window into the panel',
   opened.length === 1 && opened[0].jump.filters !== undefined && opened[0].jump.filters.turns === 30,
   JSON.stringify(opened[0] && opened[0].jump),
+)
+check(
+  'jump selects the first hit of the paragraph by default',
+  opened.length === 1 &&
+    opened[0].jump.hit !== null &&
+    opened[0].jump.hit.hitText === '侧边栏' &&
+    opened[0].jump.hitIndex === 0,
+  JSON.stringify(opened[0] && opened[0].jump.hit),
+)
+/* A global mark is individually clickable: it must carry its own occurrence, not a bare row jump. */
+const globalSnippet = paragraphButton === null ? null : findNode(paragraphButton, 'dsh-cg-snippet')
+const globalMark = globalSnippet === null ? null : findTag(globalSnippet, 'mark')
+check('global snippet hits are individually clickable', globalMark !== null && typeof globalMark.props.onClick === 'function')
+if (globalMark !== null && typeof globalMark.props.onClick === 'function') {
+  globalMark.props.onClick({ stopPropagation() {} })
+}
+check(
+  'clicking a snippet hit carries that occurrence',
+  opened.length === 2 &&
+    opened[1].jump.hit !== null &&
+    opened[1].jump.hitIndex === 0 &&
+    opened[1].jump.hit.hitText === '侧边栏',
+  JSON.stringify(opened[1] && opened[1].jump),
 )
 
 // #endregion
@@ -1090,6 +1131,55 @@ if (openerEntry !== undefined) {
     JSON.stringify(openedTabs),
   )
 }
+
+// #endregion
+
+// #region mirrored jump keeps the picked row and hit --------------------------
+
+/* The query from a global jump is applied by an effect, but it is not the reader typing:
+   the next query change must not clear the picked row or the keyword markers. */
+page.options.inject().openTarget(
+  'session-mirror',
+  {
+    seq: 2,
+    kind: 'paragraph',
+    words: ['侧边栏'],
+    anchor: '我已经调整了侧边栏宽度。',
+    paragraph: '我已经调整了侧边栏宽度。',
+    index: 1,
+    turn: 1,
+    query: '侧边栏',
+    scope: 'all',
+    filters: { mode: 'all', days: 14, since: '', until: '', turns: 0, rolling: false, savedOn: '' },
+    hit: { index: 0, context: '我已经调整了侧边栏宽度。', hitText: '侧边栏', beforeLength: 6 },
+    hitIndex: 0,
+  },
+  '镜像测试会话',
+)
+const mirroredProps = {
+  ...bodyRegistration.options.inject('session-mirror'),
+  t,
+  sessionId: 'session-mirror',
+  useChat,
+  useSession,
+}
+const mirroredTree = await settle('panel-mirror', bodyRegistration.Component, mirroredProps)
+const mirroredInput = findNode(mirroredTree, 'dsh-csearch-input')
+check(
+  'mirror applies the global query',
+  mirroredInput !== null && mirroredInput.props.value === '侧边栏',
+  mirroredInput === null ? 'no input' : String(mirroredInput.props.value),
+)
+check(
+  'mirror keeps the picked result row',
+  findAllInClass(mirroredTree, 'dsh-csearch-item--picked').length === 1,
+  String(findAllInClass(mirroredTree, 'dsh-csearch-item--picked').length),
+)
+check(
+  'mirror marks the jumped hit blue in the snippet',
+  findAllInClass(mirroredTree, 'dsh-csearch-hitmark--picked').length === 1,
+  String(findAllInClass(mirroredTree, 'dsh-csearch-hitmark--picked').length),
+)
 
 // #endregion
 
