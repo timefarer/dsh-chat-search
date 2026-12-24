@@ -116,7 +116,9 @@ window.__ModuleLoader__.load({
     /** The Host route the global page posts to. */
     const GLOBAL_ROUTE = 'conversation-search/api'
     /** How long typing waits before a global request goes out. */
-    const GLOBAL_DEBOUNCE_MS = 320
+const GLOBAL_DEBOUNCE_MS = 320
+/** A search that never settles must not leave the page on "检索中" forever. */
+const GLOBAL_SEARCH_TIMEOUT_MS = 30_000
     /** The jump indicator never outlives a stalled jump. */
     const OPENING_TIMEOUT_MS = 20_000
     /** The five search depths, outermost first. */
@@ -233,6 +235,8 @@ window.__ModuleLoader__.load({
       'global.widen': '在全部范围中搜索',
       'global.recent': '最近搜索',
       'global.clearRecent': '清除历史',
+      'global.noRecent': '暂无搜索记录',
+      'global.timeout': '检索超时，请重试',
       'global.coverage.excluded': '已排除 {count} 个子代理会话（可在插件设置中开启「包含子代理会话」）',
       'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与检索',
       'global.coverage.incompleteChars': '字符数达到上限：已索引 {indexed} / {eligible} 个会话，约覆盖 {used} / {budget} 字符',
@@ -380,6 +384,8 @@ window.__ModuleLoader__.load({
       'global.widen': 'Search all scopes',
       'global.recent': 'Recent',
       'global.clearRecent': 'Clear history',
+      'global.noRecent': 'No recent searches',
+      'global.timeout': 'Search timed out — try again',
       'global.coverage.excluded': 'Excluded {count} subagent sessions (turn on “Include subagent sessions” in the plugin settings if needed)',
       'global.coverage.incompleteSessions': 'Session limit reached: indexed {indexed} of {eligible} sessions; older sessions were not searched',
       'global.coverage.incompleteChars': 'Character limit reached: indexed {indexed} of {eligible} sessions, covering about {used} / {budget} characters',
@@ -589,10 +595,12 @@ window.__ModuleLoader__.load({
       '.dsh-cfg-hint{font-size:11px;line-height:1.4;color:var(--dsw-alias-label-secondary)}',
       '.dsh-cfg-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto}',
       '.dsh-cfg-status{font-size:12px;color:var(--dsw-alias-label-secondary)}',
-      '.dsh-cfg-input{height:30px;min-width:114px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
+      '.dsh-cfg-input{height:30px;min-width:114px;padding:0 9px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.38));border-radius:8px;background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.06));color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
       '.dsh-cfg-number{width:76px;min-width:0;text-align:right}',
       '.dsh-cfg-select{position:relative}',
-      '.dsh-cfg-select-trigger{height:30px;min-width:126px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer}',
+      '.dsh-cfg-select-trigger{height:30px;min-width:126px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.38));border-radius:8px;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer}',
+      '.dsh-cfg-input:hover,.dsh-cfg-select-trigger:hover{border-color:var(--dsw-alias-label-tertiary,var(--dsw-alias-border-l2))}',
+      '.dsh-cfg-input:focus,.dsh-cfg-select-trigger:focus-visible{border-color:var(--dsw-alias-brand-primary);outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
       '.dsh-cfg-select-caret{font-size:10px;color:var(--dsw-alias-label-secondary)}',
       '.dsh-cfg-select-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:158px;padding:6px;border:.5px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 10px 30px rgba(15,23,42,.14);z-index:30}',
       '.dsh-cfg-select-option{display:flex;align-items:center;justify-content:space-between;width:100%;height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}',
@@ -683,12 +691,16 @@ window.__ModuleLoader__.load({
       '.dsh-cg-snippet mark.dsh-csearch-hitmark--picked,.dsh-cg-snippet mark.dsh-csearch-hitmark--picked:hover{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.45);color:inherit}',
       '.dsh-cg-build{margin-left:8px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:400;vertical-align:middle}',
       '.dsh-csearch-build{margin-top:6px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:10px;align-self:center}',
-      '.dsh-cg-recent{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:12px}',
+      '.dsh-cg-recent{display:flex;flex-direction:column;align-items:stretch;gap:8px;max-width:420px;margin:16px auto 0;text-align:left}',
+      '.dsh-cg-recent-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px}',
       '.dsh-cg-recent-label{color:var(--dsw-alias-label-secondary);font-size:12px}',
+      '.dsh-cg-recent-list{display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap}',
+      '.dsh-cg-recent-empty{color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary));font-size:12px;line-height:24px;opacity:.8}',
       '.dsh-cg-recent-item{height:26px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}',
       '.dsh-cg-recent-item:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}',
-      '.dsh-cg-recent-clear{height:26px;padding:0 4px;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}',
-      '.dsh-cg-recent-clear:hover{color:var(--dsw-alias-brand-primary)}',
+      '.dsh-cg-recent-clear{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);opacity:.55;cursor:pointer;transition:color .12s ease,opacity .12s ease,background-color .12s ease}',
+      '.dsh-cg-recent-clear:hover{color:var(--dsw-alias-label-primary);opacity:1;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08))}',
+      '.dsh-cg-recent-clear svg{width:14px;height:14px}',
       '.dsh-cg-coverage{margin:2px 0 8px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08));color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
       '.dsh-cg-coverage--warn{background:rgba(255,199,0,.14);color:var(--dsw-alias-label-primary)}',
       '.dsh-csearch-files{display:flex;flex-wrap:wrap;gap:4px}',
@@ -3487,6 +3499,20 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function IconTrash() {
+      return h(
+        'svg',
+        { viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+        h('path', {
+          d: 'M3 4.5h10M6.1 4.5V3h3.8v1.5M4.5 4.5l.6 8h5.8l.6-8M6.7 7v3.3M9.3 7v3.3',
+          stroke: 'currentColor',
+          strokeWidth: 1.3,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+      )
+    }
+
     function IconCaret(props) {
       return h(
         'svg',
@@ -4700,6 +4726,8 @@ window.__ModuleLoader__.load({
       const bodyRef = useRef(null)
       const forceRefresh = useRef(false)
       const lastQuery = useRef(query)
+      /* Filters the very first search after a remount: a remembered tree revalidates silently. */
+      const firstSearch = useRef(true)
 
       /* The marker belongs to the search that produced it: a new query clears it. */
       useEffect(() => {
@@ -4766,11 +4794,32 @@ window.__ModuleLoader__.load({
         abortRef.current = controller
         const force = forceRefresh.current
         forceRefresh.current = false
+        /* Re-entering the page revalidates the remembered tree. That first pass stays quiet:
+           the results are already on screen, and a "检索中…" pulse made a healthy page look stuck. */
+        const quietRevalidate =
+          firstSearch.current &&
+          result !== null &&
+          typeof result.query === 'string' &&
+          result.query === trimmed &&
+          result.scope === scope
+        firstSearch.current = false
+        let watchdog = null
         const timer = setTimeout(() => {
-          setStatus('loading')
+          if (!quietRevalidate) setStatus('loading')
+          watchdog = setTimeout(() => {
+            if (controller.signal.aborted) return
+            controller.abort()
+            const message = t('global.timeout')
+            setStatus('error')
+            setRefreshing(false)
+            setError(message)
+            globalMemory.status = 'error'
+            globalMemory.error = message
+          }, GLOBAL_SEARCH_TIMEOUT_MS)
           fetchGlobalSearch(trimmed, scope, controller.signal, force, filters).then(
             (value) => {
               if (controller.signal.aborted) return
+              if (watchdog !== null) clearTimeout(watchdog)
               /* The Host owns the persisted history; fall back to local memory if it has none. */
               if (Array.isArray(value.recent)) {
                 recentQueries.length = 0
@@ -4793,6 +4842,7 @@ window.__ModuleLoader__.load({
             },
             (failure) => {
               if (controller.signal.aborted) return
+              if (watchdog !== null) clearTimeout(watchdog)
               const message =
                 failure !== null && typeof failure === 'object' && typeof failure.message === 'string'
                   ? failure.message
@@ -4805,7 +4855,12 @@ window.__ModuleLoader__.load({
             },
           )
         }, GLOBAL_DEBOUNCE_MS)
-        return () => clearTimeout(timer)
+        return () => {
+          clearTimeout(timer)
+          if (watchdog !== null) clearTimeout(watchdog)
+          if (abortRef.current === controller) abortRef.current = null
+          controller.abort()
+        }
       }, [query, scope, tick, filters])
 
       /* Highlight the words the RESULTS matched, not what is being typed right now: typing must
@@ -5389,21 +5444,37 @@ window.__ModuleLoader__.load({
           { className: 'dsh-cg-state' },
           h('strong', null, t('global.idle')),
           buildBar,
-          recent.length === 0
-            ? null
-            : h(
-                'div',
-                { className: 'dsh-cg-recent' },
-                h('span', { className: 'dsh-cg-recent-label' }, t('global.recent')),
-                recent.map((entry) =>
-                  h('button', { type: 'button', className: 'dsh-cg-recent-item', key: entry, onClick: () => pickRecent(entry) }, entry),
+          h(
+            'div',
+            { className: 'dsh-cg-recent' },
+            h(
+              'div',
+              { className: 'dsh-cg-recent-head' },
+              h('span', { className: 'dsh-cg-recent-label' }, t('global.recent')),
+              recent.length === 0
+                ? null
+                : h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dsh-cg-recent-clear',
+                      title: t('global.clearRecent'),
+                      'aria-label': t('global.clearRecent'),
+                      onClick: onClearRecent,
+                    },
+                    h(IconTrash, null),
+                  ),
+            ),
+            recent.length === 0
+              ? h('span', { className: 'dsh-cg-recent-empty' }, t('global.noRecent'))
+              : h(
+                  'div',
+                  { className: 'dsh-cg-recent-list' },
+                  recent.map((entry) =>
+                    h('button', { type: 'button', className: 'dsh-cg-recent-item', key: entry, onClick: () => pickRecent(entry) }, entry),
+                  ),
                 ),
-                h(
-                  'button',
-                  { type: 'button', className: 'dsh-cg-recent-clear', onClick: onClearRecent },
-                  t('global.clearRecent'),
-                ),
-              ),
+          ),
         )
       } else if (status === 'error' && result === null) {
         body = h(
