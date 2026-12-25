@@ -972,7 +972,7 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
               }
             }
             const log = events === undefined ? (await query.readSession(id)).events : events
-            const entry = parseSession(id, record.header, log, signature, events === undefined ? undefined : hit)
+            const entry = await parseSession(id, record.header, log, signature, events === undefined ? undefined : hit)
             if (events === undefined) {
               stored.set(id, { entry, at: Date.now() })
               if (persistentCache && diskSignature !== undefined) pendingWrites.push({ id, diskSignature, entry })
@@ -1116,7 +1116,7 @@ function liveChanged(ctx, cache, includeSubagents) {
  * Logs that predate Turn boundaries fall back to one question per user message, numbered in
  * order — the behaviour older releases had.
  */
-function parseSession(id, header, events, signature, previous) {
+async function parseSession(id, header, events, signature, previous) {
   const limit = Math.min(events.length, MAX_EVENTS_PER_SESSION)
   const previousState =
     previous !== null && previous !== undefined && typeof previous.signature === 'string' && previous.signature.startsWith('live:')
@@ -1165,7 +1165,14 @@ function parseSession(id, header, events, signature, previous) {
     if (question.time === 0 && typeof event.time === 'number') question.time = event.time
   }
 
+  let sliceStarted = Date.now()
   for (let index = state.processed; index < limit; index += 1) {
+    /* A first-time live parse can span a very large Session. Yield between short slices so a
+       search arriving mid-build is answered from the old corpus instead of waiting for it. */
+    if (Date.now() - sliceStarted >= 12) {
+      await new Promise((resolve) => setImmediate(resolve))
+      sliceStarted = Date.now()
+    }
     const event = events[index]
     if (event === null || typeof event !== 'object') continue
 
