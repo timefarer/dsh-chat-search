@@ -702,6 +702,70 @@ clearInterval(yieldTicker)
 check('the large parse is long enough to exercise yielding', yieldIndex.buildMs() >= 25, String(yieldIndex.buildMs()))
 check('a large parse does not block the host event loop for long', yieldMaxGap < 80, String(yieldMaxGap))
 
+/* The real HTTP route must answer a search while a long rebuild is in flight. */
+const contentionLogs = [logs[0]]
+const contentionRoutes = []
+apply({
+  effect(fn) {
+    const dispose = fn()
+    return typeof dispose === 'function' ? dispose : () => {}
+  },
+  get(name) {
+    if (name === 'sessionQuery') {
+      return {
+        listSessions: () => contentionLogs.map((log) => ({ header: log.header, live: false, persisted: true })),
+        readSession: (id) => {
+          const log = contentionLogs.find((entry) => entry.id === id)
+          if (log === undefined) throw new Error('missing ' + id)
+          return { header: log.header, inheritedEventCount: 0, events: log.events }
+        },
+      }
+    }
+    if (name === 'sessions') return { list: () => [], get: () => undefined }
+    return undefined
+  },
+  webServer: {
+    register(definition) {
+      contentionRoutes.push(definition)
+      return () => {}
+    },
+  },
+  logger: { warn() {} },
+}, { backgroundIndex: false, diskCache: false, includeSubagents: false })
+
+const contentionSearch = (refresh) => postTo(contentionRoutes[0], {
+  action: 'search',
+  query: '侧边栏',
+  scope: 'all',
+  ...(refresh ? { refresh: true } : {}),
+})
+await contentionSearch(false)
+const contentionBig = makeSession('contention-big', '重建并发搜索', 'C:/work/contention', [
+  {
+    user: '重建时继续搜索',
+    replies: Array.from({ length: 1200 }, () => ({ text: '内容段落 '.repeat(3000) })),
+  },
+])
+contentionLogs.push(contentionBig)
+const beforeRefresh = Date.now()
+const refreshBuild = contentionSearch(true)
+await new Promise((resolve) => setTimeout(resolve, 30))
+const searchStarted = Date.now()
+const duringSearch = await contentionSearch(false)
+const duringMs = Date.now() - searchStarted
+await refreshBuild
+const refreshMs = Date.now() - beforeRefresh
+check(
+  'a real search answers during the long rebuild',
+  duringSearch.status === 200 && duringMs < 120 && refreshMs > 250,
+  `during=${duringMs}ms refresh=${refreshMs}ms status=${duringSearch.status}`,
+)
+check(
+  'the rebuild actually loaded the large Session',
+  duringSearch.status === 200 && refreshMs >= 25,
+  `refresh=${refreshMs}ms`,
+)
+
 // #endregion
 
 // #region filter window -------------------------------------------------------
