@@ -672,6 +672,36 @@ try {
   Date.now = originalNow
 }
 
+/* A first-time live parse can be heavy. It must yield so a timer (and the HTTP search that
+   rides on the same host) can run instead of waiting for the whole Session to finish. */
+const yieldSession = makeSession('yield-large', '大日志解析让出', 'C:/work/yield', [
+  {
+    user: '解析期间也要能响应搜索',
+    replies: Array.from({ length: 180 }, () => ({ text: '内容段落 '.repeat(3000) })),
+  },
+])
+const yieldIndex = createIndex({
+  get(name) {
+    if (name !== 'sessionQuery') return undefined
+    return {
+      listSessions: () => [{ header: yieldSession.header, live: false, persisted: true }],
+      readSession: () => ({ header: yieldSession.header, inheritedEventCount: 0, events: yieldSession.events }),
+    }
+  },
+}, { includeSubagents: false, diskCache: false })
+let yieldLastTick = Date.now()
+let yieldMaxGap = 0
+const yieldTicker = setInterval(() => {
+  const now = Date.now()
+  yieldMaxGap = Math.max(yieldMaxGap, now - yieldLastTick)
+  yieldLastTick = now
+}, 5)
+const yieldBuild = yieldIndex.ensure(false, true)
+await yieldBuild
+clearInterval(yieldTicker)
+check('the large parse is long enough to exercise yielding', yieldIndex.buildMs() >= 25, String(yieldIndex.buildMs()))
+check('a large parse does not block the host event loop for long', yieldMaxGap < 80, String(yieldMaxGap))
+
 // #endregion
 
 // #region filter window -------------------------------------------------------
