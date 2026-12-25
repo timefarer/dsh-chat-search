@@ -229,15 +229,20 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
       return
     }
     if (payload.action === 'warm') {
-      const corpus = await index.ensure(payload.refresh === true)
+      /* Mounting the page only needs a cold build. Warm refreshes belong to the maintainer
+         (and an explicit refresh): doing one on every page entry makes returning from a jump
+         look like the search itself is slow when the large corpus is being scanned. */
+      if (payload.refresh === true) await index.ensure(true)
+      else if (index.peek().sessions === 0) await index.ensure(false)
+      const snapshot = index.peek()
       sendJson(res, 200, {
         ok: true,
         value: {
-          sessions: corpus.size,
-          builtAt: index.builtAt(),
-          buildMs: index.buildMs(),
-          progress: index.progress(),
-          coverage: index.coverage(),
+          sessions: snapshot.sessions,
+          builtAt: snapshot.builtAt,
+          buildMs: snapshot.buildMs,
+          progress: snapshot.progress,
+          coverage: snapshot.coverage,
         },
       })
       return
@@ -328,9 +333,6 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
         }
         value.recent = await recent.remember(query)
         value.filters = await filters.write(active)
-        index.ensure(false, true).catch((error) => {
-          ctx.logger?.warn?.(`conversation-search: background refresh failed: ${messageOf(error)}`)
-        })
         sendJson(res, 200, { ok: true, value })
         return
       }
@@ -338,12 +340,9 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
     const currentCorpus = index.peek().sessions > 0 ? index.current() : null
     let corpus
     if (currentCorpus !== null && !refreshCorpus) {
-      /* Answer with the corpus already in memory. A slow TTL/live rebuild must not turn a
-         repeated search into a 30-second timeout; start or join it in the background instead. */
+      /* Answer with the corpus already in memory. Automatic refresh belongs to the single
+         maintainer; a search never waits for or starts a rebuild of its own. */
       corpus = currentCorpus
-      index.ensure(false, true).catch((error) => {
-        ctx.logger?.warn?.(`conversation-search: background refresh failed: ${messageOf(error)}`)
-      })
     } else {
       corpus = await index.ensure(refreshCorpus)
     }
@@ -481,7 +480,7 @@ async function scanSessionFiles() {
       continue
     }
     for (const session of sessions) {
-      if (!session.isDirectory() || !session.name.startsWith('session-')) continue
+      if (!session.isDirectory()) continue
       const sessionPath = path.join(bucketPath, session.name)
       let files = []
       try {
@@ -854,7 +853,7 @@ function createFilterStore(settings = DEFAULT_OPTIONS) {
  * each rebuild, because the persistence layer exposes no cheap revision here. Rebuilds are
  * serialized, so two searches arriving together do one pass.
  */
-function createIndex(ctx, settings = DEFAULT_OPTIONS) {
+export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
   const persistentCache = settings.diskCache !== false
   const cache = new Map()
   /* Stored logs have no cheap revision, so their parsed entry is reused for a bounded while. */
@@ -862,6 +861,9 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
   let builtAt = 0
   let buildMs = 0
   let building = null
+  /* Fingerprint from the previous maintainer check; used to tell "still streaming" from
+     "the event count has settled" without rebuilding a large live Session every 15 seconds. */
+  let lastLiveFingerprint = null
   /* Monotonic across restarts, so a rebuilt corpus can never reuse an older response cache key. */
   let buildId = 0
   /* Diagnostic counters for the last build: how many persisted Sessions had a usable cache entry. */
@@ -917,9 +919,9 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     const next = new Map()
     let budget = MAX_TOTAL_CHARS
     if (force) stored.clear()
-    /* Cheap revision source for persisted Sessions; empty when the log layout is unknown or the
-       disk cache is switched off. */
-    const diskSignatures = persistentCache ? await scanSessionFiles() : new Map()
+    /* Cheap revision source for persisted Sessions; also the in-memory reuse key even when
+       disk caching is switched off. */
+    const diskSignatures = await scanSessionFiles()
     const pendingWrites = []
     cacheHits = 0
     cacheCandidates = 0
@@ -936,24 +938,36 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
             const events = live === undefined ? undefined : live.snapshotEvents()
             if (events === undefined) storedCount += 1
             else liveCount += 1
-            const signature = events === undefined ? 'stored' : `live:${events.length}`
-            const hit = cache.get(id)
-            if (hit !== undefined && hit.signature === signature) return hit
-            const kept = stored.get(id)
-            if (events === undefined && kept !== undefined && Date.now() - kept.at < STORED_REUSE_MS) {
-              return kept.entry
-            }
             const diskSignature =
               events === undefined
                 ? diskSignatures.get(id) ||
                   diskSignatures.get('session-' + id) ||
                   diskSignatures.get(id.replace(/^session-/, ''))
                 : undefined
+            /* The query service only gives live Sessions a cheap revision. A stored log's file
+               size/mtime is cheap and dependable; folding it into the entry signature lets the
+               15s maintainer pass reuse all unchanged Sessions instead of re-reading the
+               entire 100+ MB corpus. Without a usable signature it falls back to the old read. */
+            const signature =
+              events === undefined
+                ? diskSignature === undefined
+                  ? 'stored'
+                  : `stored:${diskSignature.size}:${diskSignature.mtimeMs}`
+                : `live:${events.length}`
+            const hit = cache.get(id)
+            if (hit !== undefined && hit.signature === signature) return hit
+            const kept = stored.get(id)
+            if (events === undefined && kept !== undefined && Date.now() - kept.at < STORED_REUSE_MS) {
+              return kept.entry
+            }
             if (persistentCache && diskSignature !== undefined && !force) {
               cacheCandidates += 1
               const cachedEntry = await readCachedEntry(id, diskSignature)
               if (cachedEntry !== null) {
                 cacheHits += 1
+                /* v1 cache files wrote the generic "stored" signature. Normalise it after the
+                   file-size/mtime check so the next in-memory pass can reuse this entry. */
+                cachedEntry.signature = signature
                 return cachedEntry
               }
             }
@@ -1027,14 +1041,31 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     async ensure(force, quiet) {
       const now = Date.now()
       const age = now - builtAt
-      if (!force) {
-        if (cache.size > 0 && age < INDEX_MIN_AGE_MS) return cache
-        /* A live Session that grew must be visible at once; stored logs can wait for the TTL. */
-        if (cache.size > 0 && age < INDEX_TTL_MS && !liveMoved(ctx, cache, settings.includeSubagents === true)) return cache
+      if (!force && cache.size > 0) {
+        if (age < INDEX_MIN_AGE_MS) return cache
+        const live = liveChanged(ctx, cache, settings.includeSubagents === true)
+        if (live === null) {
+          if (age < INDEX_TTL_MS) return cache
+        } else if (!live.missing) {
+          /* A streaming Session can change several times a second. Rebuilding its whole log
+             on every check turned a 15s pass into a near-continuous CPU loop. Defer while its
+             event count still differs from the previous check; rebuild once it settles. */
+          if (live.moved) {
+            if (live.fingerprint !== lastLiveFingerprint) {
+              lastLiveFingerprint = live.fingerprint
+              return cache
+            }
+          } else {
+            lastLiveFingerprint = live.fingerprint
+            if (age < INDEX_TTL_MS) return cache
+          }
+        }
       }
       if (building !== null) return building
       building = rebuild(force, quiet).finally(() => {
         building = null
+        const live = liveChanged(ctx, cache, settings.includeSubagents === true)
+        lastLiveFingerprint = live === null ? null : live.fingerprint
       })
       return building
     },
@@ -1050,20 +1081,28 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
   }
 }
 
-/** Whether any live Session's log has moved since the cached parse. */
-function liveMoved(ctx, cache, includeSubagents) {
+/**
+ * Whether a live Session grew since the cached parse (`moved`), or a new live Session is not
+ * in the corpus yet (`missing`). Streaming changes are intentionally deferred by `ensure()`.
+ */
+function liveChanged(ctx, cache, includeSubagents) {
   const sessions = ctx.get('sessions')
-  if (sessions === undefined || typeof sessions.list !== 'function') return false
+  if (sessions === undefined || typeof sessions.list !== 'function') return null
+  let moved = false
+  let missing = false
+  const parts = []
   for (const session of sessions.list()) {
     /* Excluded subagents are never in the cache; counting them as "moved" would rebuild forever. */
     if (includeSubagents !== true && isSubagentHeader(session.header)) continue
     const entry = cache.get(session.id)
-    if (entry === undefined) return true
+    if (entry === undefined) missing = true
     if (typeof session.snapshotEvents !== 'function') continue
     const events = session.snapshotEvents()
-    if (entry.signature !== `live:${events.length}`) return true
+    parts.push(`${session.id}:${events.length}`)
+    if (entry === undefined) continue
+    if (entry.signature !== `live:${events.length}`) moved = true
   }
-  return false
+  return { moved, missing, fingerprint: parts.join('|') }
 }
 
 /**

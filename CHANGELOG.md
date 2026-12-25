@@ -9,7 +9,10 @@
 - **返回全局搜索不再卡在「检索中…」**：带着已有结果返回全局页时改为后台静默刷新；复核期间已显示的结果不会变暗、也不会出现加载提示。清空或切换查询会取消上一次尚未返回的请求；请求 90 秒未返回会退出加载并提示重试。
 - **插件页控件更清晰**：默认时间范围与轮次输入框改为更明显的 1px 边框，并补上悬停/聚焦反馈。
 - **跳转等待蒙版缩到搜索面板内**：不再全屏遮住窗口，只在全局搜索页或右侧会话搜索面板内显示（跟随所在面板宽度的小号卡片 + 半透明遮罩）；等待超过 250ms 才出现，文案为「正在打开会话并定位…」→「正在定位到第 N 段…」（N 是结果行里的段落号，并附会话名与轮次），真正落地后立即收起。全局页 → 会话切换时由会话搜索面板按同一等待起点接力；页内/面板内的操作锁保留，修复了「点击后没提示」「切到会话后仍显示正在打开」「跳完仍提示并禁用面板」「蒙版遮住一半窗口界面」等问题；快路径不闪蒙版，超时失败会在搜索面板提示。
-- **重复检索不必等索引重建**：返回全局页后再次搜索相同条件时，Host 直接返回上次的完整结果（2 分钟内）并在后台刷新语料；有内存语料时也不必等 TTL/live 重建。只有冷启动、换查询或手动刷新才等待索引；客户端超时从 30 秒放宽到 90 秒，覆盖大日志机器上的首次冷启动。
+- **重复检索不必等索引重建**：返回全局页后再次搜索相同条件时，Host 直接返回上次的完整结果（2 分钟内），不触发重建；有内存语料时任意查询都直接匹配当前语料，不等待 TTL/live 重建。只有语料为空（冷启动）或手动刷新才等待索引；客户端超时从 30 秒放宽到 90 秒，覆盖大日志机器的首次冷启动。
+- **流式回复时不再反复重建索引**：后台维护器发现活跃会话的事件数还在变化时先跳过，等事件数稳定后才重建一次（新出现的 live 会话立即纳入）；搜索和重新进入全局页也不再主动触发重建。存储会话按文件大小/修改时间复用解析结果，文件扫描同时覆盖 `session-*` 与纯 UUID 会话目录，避免 100MB+ 日志库被反复整库解析拖慢检索。
+- **清除历史按钮即时响应**：点击垃圾桶先立刻清空「最近搜索」列表，再等待 Host 持久化确认；失败才恢复原记录，成功后不会覆盖期间新产生的搜索记录。
+- **全局搜索不再使用蓝色选中态**：全局页取消选中结果行的蓝框和命中词的蓝底（悬停也保持中性边框 + 琥珀关键词），蓝色只用于会话搜索面板的结果与对话落地段落的对应。
 
 **English**
 
@@ -20,7 +23,10 @@
 - **Returning to global search no longer sticks on “Searching…”**: with a remembered result, the first pass after returning revalidates silently; the displayed tree is neither dimmed nor accompanied by a loading pulse while it revalidates. Clearing or changing the query aborts an older in-flight request; a search still pending after 90 seconds leaves the loading state and offers a retry.
 - **Clearer plugin-page controls**: the default time-range selector and turns field now use a stronger 1px border with hover and focus feedback.
 - **Jump-wait masking is scoped to the search panel**: instead of covering the whole window, a compact card and scrim appear only inside the global search page or the right-hand conversation-search panel, with the same 250 ms threshold and exact stage copy (“Opening the session and locating…” → “Locating paragraph N…”, plus session name and turn). The conversation-search panel takes over at the same wait start when the page switches, then clears the mask as soon as the jump lands. The page/panel interaction locks stay in place; this fixes “no notice after clicking”, “wrong opening copy in the conversation”, “still blocked after landing” and the full-window mask looking cut off. Fast jumps never flash it, and timeout failure is reported in the search panel.
-- **Repeated searches no longer wait for an index rebuild**: the Host answers an identical query from its remembered full result for up to 2 minutes while refreshing the corpus in the background, and uses the in-memory corpus immediately instead of waiting for a TTL/live rebuild. Only a cold start, a different query or a manual refresh waits for the index. The client's watchdog is now 90 seconds, covering the first cold build on machines with large logs.
+- **Repeated searches no longer wait for an index rebuild**: the Host answers an identical query from its remembered full result for up to 2 minutes without triggering a rebuild; any query with an in-memory corpus is matched immediately instead of waiting for a TTL/live rebuild. Only an empty corpus (cold start) or a manual refresh waits for the index. The client's watchdog is now 90 seconds, covering the first cold build on machines with large logs.
+- **Streaming replies no longer cause repeated index rebuilds**: while a live Session's event count is still changing, the maintainer skips its pass and rebuilds once the count settles (new live Sessions are added immediately). Searches and re-entering the global page no longer trigger rebuilds. Stored Sessions reuse their parsed entries through file size/mtime signatures, and the file scan now covers both `session-*` and plain UUID directories, so a 100MB+ corpus is not repeatedly re-parsed while searching.
+- **Clear-history responds immediately**: the trash icon empties Recent searches before the Host round-trip, restores them only on failure, and does not erase a newer search recorded while the request was in flight.
+- **Global search no longer uses blue selection**: the global page drops the blue picked-row outline and blue picked keyword marks (hover stays a neutral border with amber keywords). Blue remains reserved for the mapping between conversation-search results and the paragraph they land on.
 
 ## 1.3.3
 

@@ -407,6 +407,7 @@ let lastOptionsBody = null
 let searchCoverageOverride = null
 let searchDelayMs = 0
 let clearRecentCalls = 0
+let clearRecentDelayMs = 0
 const defaultCoverage = {
   indexedSessions: 3,
   eligibleSessions: 3,
@@ -430,6 +431,11 @@ globalThis.fetch = async (url, init) => {
   if (body.action === 'save-options') lastOptionsBody = body
   if (body.action === 'clear-recent') {
     clearRecentCalls += 1
+    if (clearRecentDelayMs > 0) {
+      const wait = clearRecentDelayMs
+      clearRecentDelayMs = 0
+      await new Promise((resolve) => setTimeout(resolve, wait))
+    }
     return { ok: true, status: 200, json: async () => ({ ok: true, value: { recent: [] } }) }
   }
   /* The progress probe must terminate: an already-built index stops the page's polling. */
@@ -630,18 +636,22 @@ if (/data-dsh-csearch-selected/.test(code)) {
   console.error('FAIL: the removed paragraph-tint path is still in the source')
   process.exit(1)
 }
-/* Both lists mark "the row you opened last" with the same class. */
-if (!/\.dsh-cg-para--picked\{[^}]*rgba\(74,\s*144,\s*255/.test(code)) {
-  console.error('FAIL: the page does not mark the picked row')
+/* Blue maps a panel result to the paragraph it lands on. The global page is not that pair:
+   neither its opened row nor its snippet occurrence may reuse the picked blue. */
+if (code.includes('.dsh-cg-para--picked')) {
+  console.error('FAIL: the global page still has a blue picked row')
   process.exit(1)
 }
 if (!/\.dsh-csearch-item--picked\{[^}]*rgba\(74,\s*144,\s*255/.test(code)) {
   console.error('FAIL: the panel does not mark the picked row')
   process.exit(1)
 }
-/* A picked snippet occurrence in either list is blue; the global page has its own container class. */
-if (!/\.dsh-cg-snippet mark\.dsh-csearch-hitmark--picked[^{]*\{[^}]*rgba\(74,\s*144,\s*255/.test(code)) {
-  console.error('FAIL: the global page does not mark the picked hit blue')
+if (code.includes('.dsh-cg-snippet mark.dsh-csearch-hitmark--picked') || /\.dsh-cg-para:hover\{[^}]*rgba\(74,\s*144,\s*255/.test(code)) {
+  console.error('FAIL: the global page still paints keyword feedback blue')
+  process.exit(1)
+}
+if (!/\.dsh-cg-snippet mark\.dsh-csearch-hitmark:hover\{[^}]*rgba\(255,\s*199,\s*0/.test(code)) {
+  console.error('FAIL: global snippet hover lost its amber keyword feedback')
   process.exit(1)
 }
 /* The two settings controls need a stronger border than the host's faint dividers. */
@@ -935,6 +945,11 @@ check(
   silentTreeView !== null && silentTreeView.props['data-loading'] === 'false',
   silentTreeView === null ? 'no tree' : String(silentTreeView.props['data-loading']),
 )
+check(
+  'returning to global results never reuses the panel blue mapping',
+  findAllInClass(silentTree, 'dsh-cg-para--picked').length === 0 &&
+    findAllInClass(silentTree, 'dsh-csearch-hitmark--picked').length === 0,
+)
 await new Promise((resolve) => setTimeout(resolve, 900))
 searchDelayMs = 0
 await settle('page-silent', page.Component, pageProps)
@@ -1004,7 +1019,11 @@ let jumpPage = await settle('page-jump', page.Component, jumpPageProps)
 const jumpInput = findNode(jumpPage, 'dsh-cg-input')
 if (jumpInput !== null) jumpInput.props.onChange({ target: { value: '侧边栏' } })
 jumpPage = await settle('page-jump', page.Component, jumpPageProps)
-const jumpParagraph = findNode(jumpPage, 'dsh-cg-para')
+/* Pick the file row explicitly: without the old bounded picked class, findNode would return
+   the text row (paragraph 1) instead of the row this test used before (paragraph 2). */
+const jumpParagraph = findAllInClass(jumpPage, 'dsh-cg-para').find((row) =>
+  flatten(row).join('|').includes('文件'),
+) ?? null
 if (jumpParagraph !== null) jumpParagraph.props.onClick()
 
 /* The page locks at once. The mask waits for 250ms, so a fast landing never flashes a scrim. */
@@ -1246,7 +1265,16 @@ check(
   recentClearButton !== null && recentClearButton.props['aria-label'] === '清除历史',
 )
 if (recentClearButton !== null) {
+  /* The Host can be busy indexing; the icon must still empty the row immediately. */
+  clearRecentDelayMs = 1200
   recentClearButton.props.onClick()
+  const optimisticTree = renderComponent('page', page.Component, pageProps)
+  check(
+    'clearing shows at once instead of waiting for the Host round-trip',
+    flatten(optimisticTree).join('|').includes('暂无搜索记录') &&
+      findAllInClass(optimisticTree, 'dsh-cg-recent-item').length === 0,
+    flatten(optimisticTree).join('|').slice(-200),
+  )
   pageTree = await settle('page', page.Component, pageProps)
 }
 const clearedIdleText = flatten(pageTree).join('|')

@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { apply, inject } from '../index.js'
+import { apply, createIndex, inject } from '../index.js'
 
 /* History lives under the profile; point the plugin at a throwaway one for this run. */
 const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-recent-'))
@@ -618,6 +618,53 @@ check(
     JSON.stringify(staleReuse.body.value.sessions) === JSON.stringify(firstCached.body.value.sessions),
   JSON.stringify(staleReuse.body.value.stats),
 )
+
+// #endregion
+
+// #region streaming live sessions defer their rebuild ----------------------------
+
+/* A live Session's event count changes while a reply streams. Rebuilding its whole log on
+   every 15s check kept a large corpus permanently busy; it must wait for a settled count. */
+const gateNow = Date.now()
+let fakeNow = gateNow
+const gateEvents = logs[0].events.slice()
+const gateIndex = createIndex({
+  get(name) {
+    if (name === 'sessionQuery') {
+      return {
+        async listSessions() {
+          return [{ header: logs[0].header, live: true, persisted: false }]
+        },
+        async readSession() {
+          return { header: logs[0].header, inheritedEventCount: 0, events: gateEvents }
+        },
+      }
+    }
+    if (name === 'sessions') {
+      return {
+        get: (id) => (id === logs[0].header.id ? { id, header: logs[0].header, snapshotEvents: () => gateEvents } : undefined),
+        list: () => [{ id: logs[0].header.id, header: logs[0].header, snapshotEvents: () => gateEvents }],
+      }
+    }
+    return undefined
+  },
+}, { includeSubagents: false, diskCache: false })
+
+const originalNow = Date.now
+Date.now = () => fakeNow
+try {
+  await gateIndex.ensure(false, true)
+  const buildAfterInitial = gateIndex.buildId()
+  gateEvents.push({ type: 'user/message', seq: gateEvents.length, time: gateNow, data: { content: [{ type: 'text', text: '流式新消息' }], source: { kind: 'user' } } })
+  fakeNow = gateNow + 3000
+  await gateIndex.ensure(false, true)
+  check('a streaming live change is deferred', gateIndex.buildId() === buildAfterInitial, `${gateIndex.buildId()} vs ${buildAfterInitial}`)
+  fakeNow = gateNow + 18000
+  await gateIndex.ensure(false, true)
+  check('a settled live change refreshes once', gateIndex.buildId() === buildAfterInitial + 1, `${gateIndex.buildId()} vs ${buildAfterInitial + 1}`)
+} finally {
+  Date.now = originalNow
+}
 
 // #endregion
 
