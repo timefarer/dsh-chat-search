@@ -993,14 +993,11 @@ renderComponent('watcher-prime', watcherEntry.Component, {
 // #region blocking jump mask ----------------------------------------------------
 
 const overlay = byName('shell.overlay').find((entry) => entry.options.id === 'conversation-search:opening')
-check('the frame overlay jump mask is registered', overlay !== undefined)
+check('no frame overlay jump mask is registered', overlay === undefined)
 const watcher = byName('conversation.session.header.utilities').find((entry) => String(entry.options.id).endsWith(':open'))
 check('opening watcher registered', watcher !== undefined)
 const runner = byName('conversation.session.header.utilities').find((entry) => String(entry.options.id).endsWith(':jump'))
 check('jump runner registered', runner !== undefined)
-
-let maskTree = await settle('jump-mask', overlay.Component, { t })
-check('jump mask hidden before any open', maskTree === null, JSON.stringify(flatten(maskTree)))
 
 const jumpPageProps = { ...page.options.inject(), t, useSessions: (selector) => selector({ byId: {} }) }
 let jumpPage = await settle('page-jump', page.Component, jumpPageProps)
@@ -1021,21 +1018,22 @@ check(
 )
 const openTripwire = findNode(immediateJumpPage, 'dsh-cg-open')
 if (openTripwire !== null) openTripwire.props.onClick()
-check('a jump without a perceptible wait does not flash the mask', renderComponent('jump-mask', overlay.Component, { t }) === null)
+check('a jump without a perceptible wait does not flash the mask', findNode(immediateJumpPage, 'dsh-jump-mask') === null)
 
 await new Promise((resolve) => setTimeout(resolve, 300))
-maskTree = renderComponent('jump-mask', overlay.Component, { t })
-const globalMaskText = maskTree === null ? '' : flatten(maskTree).join('|')
+jumpPage = renderComponent('page-jump', page.Component, jumpPageProps)
+const pageMask = findNode(jumpPage, 'dsh-jump-mask')
+const globalMaskText = pageMask === null ? '' : flatten(pageMask).join('|')
 check(
-  'the frame overlay shows the global wait even when the page is already gone',
-  maskTree !== null && globalMaskText.includes('正在打开会话并定位…') && globalMaskText.includes('侧边栏宽度调整 · 第 1 轮'),
+  'the global search page paints its own mask after a perceptible wait',
+  pageMask !== null &&
+    globalMaskText.includes('正在打开会话并定位…') &&
+    globalMaskText.includes('侧边栏宽度调整 · 第 1 轮'),
   globalMaskText,
 )
-check(
-  'the wait mask is a blocking dialog',
-  maskTree !== null && maskTree.props.role === 'dialog' && maskTree.props['aria-modal'] === 'true' && maskTree.props['aria-busy'] === 'true',
-)
-check('the overlay paints exactly one mask', findAllInClass(maskTree, 'dsh-jump-mask').length === 1)
+check('the mask is scoped to the global page root', findNode(jumpPage, 'dsh-cg-page') === jumpPage && pageMask !== null)
+check('the wait mask is a live progress status', pageMask !== null && pageMask.props.role === 'status' && pageMask.props['aria-live'] === 'polite')
+check('the global page paints exactly one mask', findAllInClass(jumpPage, 'dsh-jump-mask').length === 1)
 /* A second entry click must not replace the jump already in flight. */
 check('the locked page ignored the second entry click', globalMaskText.includes('正在打开会话并定位…'), globalMaskText)
 
@@ -1048,8 +1046,9 @@ if (runner !== undefined) {
     requestThrough: () => {},
   })
 }
-maskTree = renderComponent('jump-mask', overlay.Component, { t })
-const locateMaskText = maskTree === null ? '' : flatten(maskTree).join('|')
+jumpPage = renderComponent('page-jump', page.Component, jumpPageProps)
+const locateMask = findNode(jumpPage, 'dsh-jump-mask')
+const locateMaskText = locateMask === null ? '' : flatten(locateMask).join('|')
 check(
   'the mask switches to the paragraph copy after the Session opens',
   locateMaskText.includes('正在定位到第 2 段…') && locateMaskText.includes('侧边栏宽度调整 · 第 1 轮'),
@@ -1058,6 +1057,7 @@ check(
 
 const jumpPanelProps = { ...panelProps, sessionId: 's1', ...bodyRegistration.options.inject('s1') }
 let jumpPanel = renderComponent('panel-wait', bodyRegistration.Component, jumpPanelProps)
+jumpPanel = renderComponent('panel-wait', bodyRegistration.Component, jumpPanelProps)
 const jumpPanelRoot = findNode(jumpPanel, 'dsh-csearch-root')
 check(
   'the search panel also locks while the global jump is still locating',
@@ -1066,7 +1066,15 @@ check(
     findNode(jumpPanel, 'dsh-csearch-input') !== null &&
     findNode(jumpPanel, 'dsh-csearch-input').props.disabled === true,
 )
-check('the panel paints no inline wait banner', findClass(jumpPanel, 'dsh-jump-banner') === null)
+const panelMask = findNode(jumpPanel, 'dsh-jump-mask')
+check(
+  'the session search panel paints its own scoped mask after a global jump opens it',
+  panelMask !== null &&
+    jumpPanelRoot !== null &&
+    findAllInClass(jumpPanelRoot, 'dsh-jump-mask').length === 1 &&
+    flatten(panelMask).join('|').includes('正在定位到第 2 段…'),
+  panelMask === null ? 'no mask' : flatten(panelMask).join('|'),
+)
 
 /* Ending the transition must clear both the mask and the lock. */
 if (runner !== undefined) {
@@ -1081,14 +1089,15 @@ renderComponent('watcher-failed', watcher.Component, {
   sessionId: 's1',
   useSession: (selector) => selector({ openState: 'error' }),
 })
-maskTree = renderComponent('jump-mask', overlay.Component, { t })
-check('the mask clears when the transition ends', maskTree === null, JSON.stringify(flatten(maskTree)))
+jumpPage = renderComponent('page-jump', page.Component, jumpPageProps)
+check('the global mask clears when the transition ends', findNode(jumpPage, 'dsh-jump-mask') === null)
 jumpPanel = renderComponent('panel-wait', bodyRegistration.Component, jumpPanelProps)
 const unlockedPanelRoot = findNode(jumpPanel, 'dsh-csearch-root')
 check(
-  'the panel unlocks when the transition ends',
+  'the panel unlocks and its mask clears when the transition ends',
   unlockedPanelRoot !== null &&
     unlockedPanelRoot.props['data-jumping'] === 'false' &&
+    findNode(jumpPanel, 'dsh-jump-mask') === null &&
     findNode(jumpPanel, 'dsh-csearch-input') !== null &&
     findNode(jumpPanel, 'dsh-csearch-input').props.disabled !== true,
   unlockedPanelRoot === null ? 'no root' : String(unlockedPanelRoot.props['data-jumping']),
@@ -1108,26 +1117,29 @@ check(
   findNode(localLockedPanel, 'dsh-csearch-root') !== null &&
     findNode(localLockedPanel, 'dsh-csearch-root').props['data-jumping'] === 'true',
 )
-check('the local wait does not flash the mask before the delay', renderComponent('jump-mask', overlay.Component, { t }) === null)
+check('the local wait does not flash the mask before the delay', findNode(localLockedPanel, 'dsh-jump-mask') === null)
 await new Promise((resolve) => setTimeout(resolve, 300))
-const localMask = renderComponent('jump-mask', overlay.Component, { t })
+const localMaskedPanel = renderComponent('local-panel', bodyRegistration.Component, panelProps)
+const localMask = findNode(localMaskedPanel, 'dsh-jump-mask')
 const localMaskText = localMask === null ? '' : flatten(localMask).join('|')
 check(
   'a panel-started wait uses the same blocking mask with its own paragraph number',
-  localMask !== null && localMaskText.includes('正在定位到第 1 段…'),
+  localMask !== null &&
+    findNode(localMaskedPanel, 'dsh-csearch-root') !== null &&
+    findAllInClass(localMaskedPanel, 'dsh-jump-mask').length === 1 &&
+    localMaskText.includes('正在定位到第 1 段…'),
   localMaskText,
 )
 /* Let the pending pick give up; both its mask and its lock must clear with the error. */
 await new Promise((resolve) => setTimeout(resolve, 1500))
 localPanel = await settle('local-panel', bodyRegistration.Component, panelProps)
-const localEndedMask = renderComponent('jump-mask', overlay.Component, { t })
 const localEndedPanel = renderComponent('local-panel', bodyRegistration.Component, panelProps)
 check(
   'a failed panel-started wait clears the mask and unlocks the panel',
-  localEndedMask === null &&
+  findNode(localEndedPanel, 'dsh-jump-mask') === null &&
     findNode(localEndedPanel, 'dsh-csearch-root') !== null &&
     findNode(localEndedPanel, 'dsh-csearch-root').props['data-jumping'] === 'false',
-  localEndedMask === null ? 'mask cleared' : flatten(localEndedMask).join('|'),
+  flatten(localEndedPanel).join('|').slice(-200),
 )
 
 // #endregion
