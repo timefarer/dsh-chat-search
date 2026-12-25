@@ -654,8 +654,16 @@ if (!/\.dsh-cg-snippet mark\.dsh-csearch-hitmark:hover\{[^}]*rgba\(255,\s*199,\s
   console.error('FAIL: global snippet hover lost its amber keyword feedback')
   process.exit(1)
 }
-if (!/\.dsh-csearch-stage>\.dsh-jump-mask\{[^}]*inset:8px[^}]*rgba\(67,\s*71,\s*78,\s*\.36\)/.test(code)) {
-  console.error('FAIL: the panel mask lost its inset/grey treatment')
+if (!/\.dsh-csearch-root>\.dsh-jump-mask\{[^}]*inset:8px[^}]*border-radius:14px/.test(code)) {
+  console.error('FAIL: the panel mask lost its inset treatment over the whole panel')
+  process.exit(1)
+}
+if (!/\.dsh-cg-page>\.dsh-jump-mask\{[^}]*max-width:1080px[^}]*translateX\(-50%\)/.test(code)) {
+  console.error('FAIL: the global mask does not follow the centred content column')
+  process.exit(1)
+}
+if (!/\.dsh-jump-mask\{[^}]*background:var\(--dsw-alias-bg-mask-2/.test(code)) {
+  console.error('FAIL: the mask does not reuse the DSH subtle neutral mask colour')
   process.exit(1)
 }
 /* The two settings controls need a stronger border than the host's faint dividers. */
@@ -1095,10 +1103,11 @@ check(
     findNode(jumpPanel, 'dsh-csearch-input').props.disabled === true,
 )
 const panelMask = findNode(jumpPanel, 'dsh-jump-mask')
-const jumpStage = findNode(jumpPanel, 'dsh-csearch-stage')
 check(
-  'the panel mask fills only the result stage, leaving the search/filter header clear',
-  jumpStage !== null && findNode(jumpStage, 'dsh-jump-mask') !== null,
+  'the panel mask covers the search header and results from the panel root',
+  findNode(jumpPanel, 'dsh-csearch-stage') === null &&
+    panelMask !== null &&
+    findNode(findNode(jumpPanel, 'dsh-csearch-body'), 'dsh-jump-mask') === null,
 )
 check(
   'the session search panel paints its own scoped mask after a global jump opens it',
@@ -1501,6 +1510,35 @@ check(
   findAllInClass(mirroredTree, 'dsh-csearch-hitmark--picked').length === 1,
   String(findAllInClass(mirroredTree, 'dsh-csearch-hitmark--picked').length),
 )
+
+/* "检索中…" is useful for a slow request, but a healthy in-memory search returns before a
+   screen-reader or eye can perceive it. Give it a grace period instead of flashing on every
+   query change (the round-trip through a jump made the flash especially noticeable). */
+let loadTree = await settle('page-load-old', page.Component, pageProps)
+let loadInput = findNode(loadTree, 'dsh-cg-input')
+if (loadInput !== null) loadInput.props.onChange({ target: { value: '旧结果' } })
+loadTree = await settle('page-load-old', page.Component, pageProps)
+searchDelayMs = 900
+loadInput = findNode(loadTree, 'dsh-cg-input')
+if (loadInput !== null) loadInput.props.onChange({ target: { value: '新结果' } })
+renderComponent('page-load-new', page.Component, pageProps)
+await new Promise((resolve) => setTimeout(resolve, 620))
+const earlyLoadTree = renderComponent('page-load-new', page.Component, pageProps)
+check(
+  'a pending fast search does not flash the loading pulse',
+  findAllInClass(earlyLoadTree, 'dsh-cg-pulse').length === 0,
+  String(findAllInClass(earlyLoadTree, 'dsh-cg-pulse').length),
+)
+await new Promise((resolve) => setTimeout(resolve, 280))
+const slowLoadTree = renderComponent('page-load-new', page.Component, pageProps)
+check(
+  'a search still pending after the grace period shows its loading pulse',
+  findAllInClass(slowLoadTree, 'dsh-cg-pulse').length === 1,
+  String(findAllInClass(slowLoadTree, 'dsh-cg-pulse').length),
+)
+await new Promise((resolve) => setTimeout(resolve, 550))
+await settle('page-load-new', page.Component, pageProps)
+searchDelayMs = 0
 
 // #endregion
 

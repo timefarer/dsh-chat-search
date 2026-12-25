@@ -117,6 +117,8 @@ window.__ModuleLoader__.load({
     const GLOBAL_ROUTE = 'conversation-search/api'
     /** How long typing waits before a global request goes out. */
 const GLOBAL_DEBOUNCE_MS = 320
+/** A normal local search finishes in well under this; don't flash "检索中…" for it. */
+const GLOBAL_LOADING_DELAY_MS = 500
 /** A search that never settles must not leave the page on "检索中" forever. */
 /* Cold builds can take tens of seconds on machines with many large logs; repeat searches answer
    from the in-memory corpus, but the first search after start-up still deserves a wider net. */
@@ -470,7 +472,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-csearch-banner button:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary)}',
       '.dsh-csearch-banner button:disabled{opacity:.55;cursor:default}',
       '.dsh-csearch-error{color:var(--dsw-alias-state-error-primary);line-height:1.45}',
-      '.dsh-csearch-stage{position:relative;display:flex;flex:1;flex-direction:column;min-height:0}',
       '.dsh-csearch-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 8px 16px;scrollbar-gutter:stable}',
       '.dsh-csearch-hint{display:flex;flex-direction:column;gap:6px;padding:20px 10px;line-height:1.65;color:var(--dsw-alias-label-secondary);text-align:center}',
       '.dsh-csearch-hint strong{color:var(--dsw-alias-label-primary);font-weight:600}',
@@ -745,10 +746,12 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark:hover{background:rgba(74,144,255,.24);box-shadow:0 0 0 1px rgba(74,144,255,.35)}',
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked,.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked:hover{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.45);color:inherit}',
       /* A long wait needs a clear, blocking signal; the scrim sits above both the page and its panel. */
-      '.dsh-jump-mask{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;border-radius:inherit;background:rgba(67,71,78,.34);cursor:progress;overscroll-behavior:contain;animation:dsh-cg-mask-in .12s ease-out}',
+      '.dsh-jump-mask{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;border-radius:inherit;background:var(--dsw-alias-bg-mask-2,rgba(0,0,0,.12));cursor:progress;overscroll-behavior:contain;animation:dsh-cg-mask-in .12s ease-out}',
       /* The right panel keeps its search/filters readable; the mask owns only the result area,
          with breathing room from the panel edge and a softer neutral scrim. */
-      '.dsh-csearch-stage>.dsh-jump-mask{inset:8px;border-radius:14px;background:rgba(67,71,78,.36)}',
+      '.dsh-csearch-root>.dsh-jump-mask{inset:8px;border-radius:14px}',
+      /* The global mask follows the centred search column instead of spanning the whole main pane. */
+      '.dsh-cg-page>.dsh-jump-mask{top:8px;bottom:8px;left:50%;right:auto;width:100%;max-width:1080px;transform:translateX(-50%);border-radius:14px}',
       '.dsh-jump-mask-card{display:flex;align-items:flex-start;gap:10px;width:min(300px,calc(100% - 20px));padding:12px 14px;border-radius:12px;box-sizing:border-box;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary);box-shadow:0 14px 40px rgba(0,0,0,.22)}',
       '.dsh-jump-mask-spinner{display:inline-flex;flex:none;margin-top:1px;color:var(--dsw-alias-brand-primary)}',
       '.dsh-jump-mask-spinner .dsh-spin{width:18px;height:18px}',
@@ -4831,19 +4834,15 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         ),
         h(
           'div',
-          { className: 'dsh-csearch-stage' },
-          h(
-            'div',
-            {
-              className: 'dsh-csearch-body',
-              ref: bodyRef,
-              onKeyDown: onListKeyDown,
-              inert: jumpLocked ? true : undefined,
-            },
-            body,
-          ),
-          showPanelMask ? jumpWaitView(t, panelWaitHeading, panelWaitDetail) : null,
+          {
+            className: 'dsh-csearch-body',
+            ref: bodyRef,
+            onKeyDown: onListKeyDown,
+            inert: jumpLocked ? true : undefined,
+          },
+          body,
         ),
+        showPanelMask ? jumpWaitView(t, panelWaitHeading, panelWaitDetail) : null,
       )
     }
 
@@ -4966,8 +4965,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
           result.scope === scope
         firstSearch.current = false
         let watchdog = null
+        let loadingTimer = null
         const timer = setTimeout(() => {
-          if (!quietRevalidate) setStatus('loading')
+          if (!quietRevalidate) {
+            loadingTimer = setTimeout(() => {
+              loadingTimer = null
+              if (!controller.signal.aborted) setStatus('loading')
+            }, GLOBAL_LOADING_DELAY_MS)
+          }
           watchdog = setTimeout(() => {
             if (controller.signal.aborted) return
             controller.abort()
@@ -4982,6 +4987,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
             (value) => {
               if (controller.signal.aborted) return
               if (watchdog !== null) clearTimeout(watchdog)
+              if (loadingTimer !== null) clearTimeout(loadingTimer)
               /* The Host owns the persisted history; fall back to local memory if it has none. */
               if (Array.isArray(value.recent)) {
                 recentQueries.length = 0
@@ -5005,6 +5011,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
             (failure) => {
               if (controller.signal.aborted) return
               if (watchdog !== null) clearTimeout(watchdog)
+              if (loadingTimer !== null) clearTimeout(loadingTimer)
               const message =
                 failure !== null && typeof failure === 'object' && typeof failure.message === 'string'
                   ? failure.message
@@ -5020,6 +5027,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         return () => {
           clearTimeout(timer)
           if (watchdog !== null) clearTimeout(watchdog)
+          if (loadingTimer !== null) clearTimeout(loadingTimer)
           if (abortRef.current === controller) abortRef.current = null
           controller.abort()
         }
