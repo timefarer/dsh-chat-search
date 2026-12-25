@@ -31,6 +31,8 @@ const INDEX_MIN_AGE_MS = 2_500
 const STORED_REUSE_MS = 30_000
 /** Identical searches reuse their serialized result for this long. */
 const RESPONSE_TTL_MS = 60_000
+/** A repeated identical search may reuse its result this long while a fresh index builds. */
+const STALE_RESPONSE_TTL_MS = 120_000
 const MAX_RESPONSE_CACHE = 32
 /** Sessions indexed at most (newest first), and the text budget across all of them. */
 const MAX_SESSIONS = 400
@@ -291,14 +293,67 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
     /* The in-conversation panel searches one Session through the same corpus, so it never has to
        page the Host's UI history (whose changes.summary route can be unavailable). */
     const onlySession = typeof payload.sessionId === 'string' && payload.sessionId !== '' ? payload.sessionId : ''
-    const corpus = await index.ensure(payload.refresh === true)
+    const refreshCorpus = payload.refresh === true
+    const stableKey = `${query}\u0000${scope}\u0000${active.since}\u0000${active.until}\u0000${active.turns}\u0000${paragraphCap}\u0000${onlySession}`
+    if (!refreshCorpus) {
+      let staleEntry = null
+      for (const candidate of responseCache.values()) {
+        if (
+          candidate.stableKey === stableKey &&
+          candidate.full !== undefined &&
+          Date.now() - candidate.at < STALE_RESPONSE_TTL_MS &&
+          (staleEntry === null || candidate.at > staleEntry.at)
+        ) {
+          staleEntry = candidate
+        }
+      }
+      if (staleEntry !== null) {
+        const prior = staleEntry.full
+        /* This is the "search again after coming back" path. It must not wait for a slow
+           index refresh: answer from the last result, refresh in the background. */
+        const value = {
+          ...prior,
+          query,
+          scope,
+          stats: {
+            ...prior.stats,
+            tookMs: Date.now() - started,
+            cached: true,
+            buildMs: index.buildMs(),
+            indexAgeMs: Date.now() - index.builtAt(),
+            cacheHits: index.cache().hits,
+            cacheCandidates: index.cache().candidates,
+            coverage: index.coverage(),
+          },
+        }
+        value.recent = await recent.remember(query)
+        value.filters = await filters.write(active)
+        index.ensure(false, true).catch((error) => {
+          ctx.logger?.warn?.(`conversation-search: background refresh failed: ${messageOf(error)}`)
+        })
+        sendJson(res, 200, { ok: true, value })
+        return
+      }
+    }
+    const currentCorpus = index.peek().sessions > 0 ? index.current() : null
+    let corpus
+    if (currentCorpus !== null && !refreshCorpus) {
+      /* Answer with the corpus already in memory. A slow TTL/live rebuild must not turn a
+         repeated search into a 30-second timeout; start or join it in the background instead. */
+      corpus = currentCorpus
+      index.ensure(false, true).catch((error) => {
+        ctx.logger?.warn?.(`conversation-search: background refresh failed: ${messageOf(error)}`)
+      })
+    } else {
+      corpus = await index.ensure(refreshCorpus)
+    }
     /* An identical search inside the TTL reuses the folded result; the index version keys it. */
     const cacheKey = `${index.buildId()}|${query}|${scope}|${active.since}|${active.until}|${active.turns}|${paragraphCap}|${onlySession}`
     const cached = responseCache.get(cacheKey)
     const fresh = cached === undefined || Date.now() - cached.at >= RESPONSE_TTL_MS
     if (fresh) {
       const computed = searchCorpus(corpus, query, scope, started, active, paragraphCap, onlySession)
-      responseCache.set(cacheKey, { at: Date.now(), value: computed })
+      responseCache.set(cacheKey, { at: Date.now(), value: computed, stableKey })
       if (responseCache.size > MAX_RESPONSE_CACHE) {
         const oldest = responseCache.keys().next().value
         if (oldest !== undefined) responseCache.delete(oldest)
@@ -326,6 +381,10 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
     /* Recorded only after the search succeeded, so a failed request never enters history. */
     value.recent = await recent.remember(query)
     value.filters = await filters.write(active)
+    /* Remember the full reply so an identical search can be answered even if the index
+       version changes before its 2-minute stale-result window closes. */
+    const stored = responseCache.get(cacheKey)
+    if (stored !== undefined) stored.full = value
     sendJson(res, 200, { ok: true, value })
   } catch (error) {
     ctx.logger?.warn?.(`conversation-search: ${messageOf(error)}`)
@@ -982,6 +1041,7 @@ function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     builtAt: () => builtAt,
     buildMs: () => buildMs,
     buildId: () => buildId,
+    current: () => cache,
     cache: () => ({ hits: cacheHits, candidates: cacheCandidates }),
     progress: () => progress,
     coverage: () => coverage,
