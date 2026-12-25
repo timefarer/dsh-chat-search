@@ -688,9 +688,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cg-q-text{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:1.5}',
       '.dsh-cg-paras{display:flex;flex-direction:column;gap:4px;padding:0 6px 8px}',
       '.dsh-cg-para{display:flex;flex-direction:column;gap:5px;width:100%;padding:8px 10px;border:.5px solid rgba(127,127,127,.28);border-radius:10px;background:var(--dsw-alias-bg-base);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background-color .12s ease,border-color .12s ease,box-shadow .12s ease}',
-      '.dsh-cg-para:hover{border-color:var(--dsw-alias-brand-primary);background:rgba(74,144,255,.10);box-shadow:0 1px 6px rgba(0,0,0,.06)}',
-      '.dsh-cg-para--picked{border-color:var(--dsw-alias-brand-primary);background:rgba(74,144,255,.14);box-shadow:inset 3px 0 0 var(--dsw-alias-brand-primary)}',
-      '.dsh-cg-para--picked:hover{background:rgba(74,144,255,.2)}',
+      '.dsh-cg-para:hover{border-color:rgba(127,127,127,.55);background:rgba(127,127,127,.08);box-shadow:0 1px 6px rgba(0,0,0,.06)}',
       '.dsh-cg-para:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}',
       '.dsh-cg-para-meta{display:flex;align-items:center;gap:7px;color:var(--dsw-alias-label-secondary);font-size:11px}',
       '.dsh-cg-para-hits{padding:0 7px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);color:var(--dsw-alias-brand-primary)}',
@@ -698,8 +696,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cg-files{display:flex;flex-wrap:wrap;gap:4px}',
       '.dsh-cg-page mark{padding:0 1px;border-radius:2px;background:rgba(255,199,0,.45);color:inherit}',
       '.dsh-cg-snippet mark.dsh-csearch-hitmark{cursor:pointer;transition:background-color .12s ease,box-shadow .12s ease}',
-      '.dsh-cg-snippet mark.dsh-csearch-hitmark:hover{background:rgba(74,144,255,.24);box-shadow:0 0 0 1px rgba(74,144,255,.35)}',
-      '.dsh-cg-snippet mark.dsh-csearch-hitmark--picked,.dsh-cg-snippet mark.dsh-csearch-hitmark--picked:hover{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.45);color:inherit}',
+      '.dsh-cg-snippet mark.dsh-csearch-hitmark:hover{background:rgba(255,199,0,.65);box-shadow:0 0 0 1px rgba(180,120,0,.3)}',
       '.dsh-cg-build{margin-left:8px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:400;vertical-align:middle}',
       '.dsh-csearch-build{margin-top:6px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:10px;align-self:center}',
       '.dsh-cg-recent{display:flex;align-items:center;gap:8px;min-width:0;min-height:24px;margin:8px 2px 2px;text-align:left}',
@@ -921,7 +918,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
     }
 
     /** What the global page shows when the reader comes back to it. */
-    const globalMemory = { query: '', scope: 'all', result: null, status: 'idle', error: '', picked: '', pickedHit: 0, indexBuilt: null }
+    const globalMemory = { query: '', scope: 'all', result: null, status: 'idle', error: '', indexBuilt: null }
 
     /** Recent global queries, newest first; page memory only, never persisted. */
     const recentQueries = []
@@ -5069,13 +5066,24 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       }, [])
 
       const onClearRecent = useCallback(() => {
+        /* Clear the visible row at once. Waiting for the Host round-trip made the trash icon
+           look dead whenever the index was busy (the Host still finishes the persisted clear). */
+        const previous = recentQueries.slice()
+        recentQueries.length = 0
+        setRecent([])
         clearRecentHistory().then(
           (list) => {
-            recentQueries.length = 0
-            recentQueries.push(...list)
-            setRecent(recentQueries.slice())
+            /* A newer search may already have added its own entry; do not erase that one. */
+            if (recentQueries.length === 0) {
+              recentQueries.push(...list)
+              setRecent(recentQueries.slice())
+            }
           },
           (failure) => {
+            if (recentQueries.length === 0) {
+              recentQueries.push(...previous)
+              setRecent(previous)
+            }
             console.error('[conversation-search] clearing recent history failed', failure)
           },
         )
@@ -5216,10 +5224,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         },
         [openTarget, resultWords, titleOf, jumpQuery, scope, filters],
       )
-      /* The row that was opened last stays marked, so coming back to this page shows where you went. */
-      const [picked, setPicked] = useState(() => globalMemory.picked || '')
-      const [pickedHit, setPickedHit] = useState(() => globalMemory.pickedHit || 0)
-      const pickKey = (session, question, paragraph) => session.id + '|' + question.seq + '|' + paragraph.anchor
       const openParagraph = useCallback(
         (session, question, paragraph, segments, hitIndex) => {
           if (openingSnapshot().active) return
@@ -5231,10 +5235,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
              context into the landing is what lets the conversation paint that exact hit blue. */
           const focus = hitFocusOf({ kind: paragraph.kind, segments: parts }, wantedHit)
           setPendingRow(question.seq + ':' + paragraph.index)
-          setPicked(pickKey(session, question, paragraph))
-          setPickedHit(wantedHit)
-          globalMemory.picked = pickKey(session, question, paragraph)
-          globalMemory.pickedHit = wantedHit
           openTarget(
             session.id,
             {
@@ -5261,12 +5261,11 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         const files = Array.isArray(paragraph.outputFiles) ? paragraph.outputFiles : []
         const fileOnly = paragraph.kind === 'file'
         const segments = segmentsOf(displayMarkdown(typeof paragraph.text === 'string' ? paragraph.text : ''), resultWords)
-        const isPicked = picked !== '' && picked === pickKey(session, question, paragraph)
         return h(
           'button',
           {
             type: 'button',
-            className: isPicked ? 'dsh-cg-para dsh-cg-para--picked' : 'dsh-cg-para',
+            className: 'dsh-cg-para',
             key: question.seq + ':' + paragraph.index,
             'data-csearch-row': '',
             title: t('jump.paraHint'),
@@ -5298,7 +5297,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                 { className: 'dsh-cg-snippet' },
                 markSegments(segments, {
                   onHit: (hit) => openParagraph(session, question, paragraph, segments, hit),
-                  selectedHit: isPicked ? pickedHit : -1,
                   hitTitle: t('jump.hitHint'),
                 }),
               ),
