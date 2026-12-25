@@ -654,6 +654,10 @@ if (!/\.dsh-cg-snippet mark\.dsh-csearch-hitmark:hover\{[^}]*rgba\(255,\s*199,\s
   console.error('FAIL: global snippet hover lost its amber keyword feedback')
   process.exit(1)
 }
+if (!/\.dsh-csearch-stage>\.dsh-jump-mask\{[^}]*inset:8px[^}]*rgba\(67,\s*71,\s*78,\s*\.36\)/.test(code)) {
+  console.error('FAIL: the panel mask lost its inset/grey treatment')
+  process.exit(1)
+}
 /* The two settings controls need a stronger border than the host's faint dividers. */
 if (
   !/\.dsh-cfg-select-trigger\{[^}]*border:1px solid/.test(code) ||
@@ -992,8 +996,8 @@ liveTree = await settle('page-live', page.Component, liveProps)
 const openButton = findNode(liveTree, 'dsh-cg-open')
 check('session open button rendered', openButton !== null)
 if (openButton !== null) openButton.props.onClick()
-/* The switch is deferred one frame (plus a timeout) so the click can paint first. */
-await new Promise((resolve) => setTimeout(resolve, 60))
+/* The switch is held briefly so the always-visible acknowledgement mask can paint first. */
+await new Promise((resolve) => setTimeout(resolve, 220))
 check('open button reaches uiWorkspace.openSession', openedSessions.length === 1 && openedSessions[0] === 's1', JSON.stringify(openedSessions))
 
 /* Close that transition before the mask cases below start from a clean state. */
@@ -1026,7 +1030,7 @@ const jumpParagraph = findAllInClass(jumpPage, 'dsh-cg-para').find((row) =>
 ) ?? null
 if (jumpParagraph !== null) jumpParagraph.props.onClick()
 
-/* The page locks at once. The mask waits for 250ms, so a fast landing never flashes a scrim. */
+/* The page locks and owns the mask at once: a global jump must always acknowledge the click. */
 const immediateJumpPage = renderComponent('page-jump', page.Component, jumpPageProps)
 check(
   'the global page locks its search controls as soon as the jump starts',
@@ -1035,9 +1039,14 @@ check(
     findNode(immediateJumpPage, 'dsh-cg-input').props.disabled === true,
   String(immediateJumpPage.props['data-jumping']),
 )
+const immediateMask = findNode(immediateJumpPage, 'dsh-jump-mask')
+check(
+  'the global page paints its mask from the first render of a jump',
+  immediateMask !== null &&
+    flatten(immediateMask).join('|').includes('正在打开会话并定位…'),
+)
 const openTripwire = findNode(immediateJumpPage, 'dsh-cg-open')
 if (openTripwire !== null) openTripwire.props.onClick()
-check('a jump without a perceptible wait does not flash the mask', findNode(immediateJumpPage, 'dsh-jump-mask') === null)
 
 await new Promise((resolve) => setTimeout(resolve, 300))
 jumpPage = renderComponent('page-jump', page.Component, jumpPageProps)
@@ -1086,6 +1095,11 @@ check(
     findNode(jumpPanel, 'dsh-csearch-input').props.disabled === true,
 )
 const panelMask = findNode(jumpPanel, 'dsh-jump-mask')
+const jumpStage = findNode(jumpPanel, 'dsh-csearch-stage')
+check(
+  'the panel mask fills only the result stage, leaving the search/filter header clear',
+  jumpStage !== null && findNode(jumpStage, 'dsh-jump-mask') !== null,
+)
 check(
   'the session search panel paints its own scoped mask after a global jump opens it',
   panelMask !== null &&

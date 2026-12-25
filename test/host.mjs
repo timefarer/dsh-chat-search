@@ -662,6 +662,12 @@ try {
   fakeNow = gateNow + 18000
   await gateIndex.ensure(false, true)
   check('a settled live change refreshes once', gateIndex.buildId() === buildAfterInitial + 1, `${gateIndex.buildId()} vs ${buildAfterInitial + 1}`)
+  const gateEntry = gateIndex.current().get(logs[0].header.id)
+  check(
+    'an incremental live refresh picks up the appended message',
+    gateEntry !== undefined &&
+      gateEntry.questions.some((question) => question.parts.some((part) => part.text.includes('流式新消息'))),
+  )
 } finally {
   Date.now = originalNow
 }

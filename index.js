@@ -972,7 +972,7 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
               }
             }
             const log = events === undefined ? (await query.readSession(id)).events : events
-            const entry = parseSession(id, record.header, log, signature)
+            const entry = parseSession(id, record.header, log, signature, events === undefined ? undefined : hit)
             if (events === undefined) {
               stored.set(id, { entry, at: Date.now() })
               if (persistentCache && diskSignature !== undefined) pendingWrites.push({ id, diskSignature, entry })
@@ -1032,6 +1032,7 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
         excludedSubagents: coverage.excludedSubagents,
         eligible: coverage.eligibleSessions,
         incomplete: coverage.incomplete,
+        buildMs,
       })
     }
     return cache
@@ -1115,26 +1116,47 @@ function liveChanged(ctx, cache, includeSubagents) {
  * Logs that predate Turn boundaries fall back to one question per user message, numbered in
  * order — the behaviour older releases had.
  */
-function parseSession(id, header, events, signature) {
-  let title = ''
-  let chars = 0
-  const questions = []
-  const byTurn = new Map()
-  const hasTurnBoundary = events.some(
-    (event) => event !== null && typeof event === 'object' && event.type === 'turn/start',
-  )
-  let currentTurn = null
-  let current = null
-  let ordinal = 0
+function parseSession(id, header, events, signature, previous) {
   const limit = Math.min(events.length, MAX_EVENTS_PER_SESSION)
+  const previousState =
+    previous !== null && previous !== undefined && typeof previous.signature === 'string' && previous.signature.startsWith('live:')
+      ? previous[SESSION_PARSE_STATE]
+      : undefined
+  let state = null
+  if (
+    previousState !== undefined &&
+    previousState.processed <= limit &&
+    events.length >= previousState.processed &&
+    (previousState.hasTurnBoundary || !hasTurnStartBetween(events, previousState.processed, limit))
+  ) {
+    /* Only the newly appended events need folding: Turn/paragraph identity is stable, so the
+       questions array can continue to be mutated. This is what keeps a streaming live Session
+       from re-parsing tens of thousands of old events every maintainer tick. */
+    state = previousState
+  }
+  if (state === null) {
+    state = {
+      title: '',
+      chars: 0,
+      questions: [],
+      byTurn: new Map(),
+      hasTurnBoundary: events.some(
+        (event) => event !== null && typeof event === 'object' && event.type === 'turn/start',
+      ),
+      currentTurn: null,
+      current: null,
+      ordinal: 0,
+      processed: 0,
+    }
+  }
 
   /** The one question row of a Turn (created on first sight, keyed by its real number). */
   const questionFor = (turn) => {
-    const known = byTurn.get(turn)
+    const known = state.byTurn.get(turn)
     if (known !== undefined) return known
     const question = { turn, seq: 0, time: 0, parts: [], paragraphs: [] }
-    byTurn.set(turn, question)
-    questions.push(question)
+    state.byTurn.set(turn, question)
+    state.questions.push(question)
     return question
   }
 
@@ -1143,13 +1165,13 @@ function parseSession(id, header, events, signature) {
     if (question.time === 0 && typeof event.time === 'number') question.time = event.time
   }
 
-  for (let index = 0; index < limit; index += 1) {
+  for (let index = state.processed; index < limit; index += 1) {
     const event = events[index]
     if (event === null || typeof event !== 'object') continue
 
     if (event.type === 'session/title') {
       const value = event.data !== null && typeof event.data === 'object' ? event.data.title : undefined
-      if (typeof value === 'string' && value !== '') title = value
+      if (typeof value === 'string' && value !== '') state.title = value
       continue
     }
 
@@ -1157,9 +1179,9 @@ function parseSession(id, header, events, signature) {
       const data = event.data !== null && typeof event.data === 'object' ? event.data : undefined
       const turn = data !== undefined && typeof data.turn === 'number' ? data.turn : null
       if (turn !== null) {
-        currentTurn = turn
-        current = questionFor(turn)
-        stamp(current, event)
+        state.currentTurn = turn
+        state.current = questionFor(turn)
+        stamp(state.current, event)
       }
       continue
     }
@@ -1167,17 +1189,17 @@ function parseSession(id, header, events, signature) {
     if (event.type === 'user/message') {
       const part = readQuestion(event)
       if (part === null) continue
-      chars += part.text.length
+      state.chars += part.text.length
       let question
-      if (hasTurnBoundary && currentTurn !== null) {
-        question = questionFor(currentTurn)
+      if (state.hasTurnBoundary && state.currentTurn !== null) {
+        question = questionFor(state.currentTurn)
       } else {
-        ordinal += 1
-        question = questionFor(ordinal)
+        state.ordinal += 1
+        question = questionFor(state.ordinal)
       }
       stamp(question, event)
       question.parts.push(part)
-      current = question
+      state.current = question
       continue
     }
 
@@ -1187,36 +1209,37 @@ function parseSession(id, header, events, signature) {
       const content = message !== null && typeof message === 'object' ? message.content : undefined
       if (!Array.isArray(content)) continue
       const turn = data !== undefined && typeof data.turn === 'number' ? data.turn : null
-      if (hasTurnBoundary && turn !== null) {
-        currentTurn = turn
-        current = questionFor(turn)
+      if (state.hasTurnBoundary && turn !== null) {
+        state.currentTurn = turn
+        state.current = questionFor(turn)
       }
-      if (current === null) {
-        ordinal += 1
-        current = questionFor(hasTurnBoundary && turn !== null ? turn : ordinal)
+      if (state.current === null) {
+        state.ordinal += 1
+        state.current = questionFor(state.hasTurnBoundary && turn !== null ? turn : state.ordinal)
       }
-      stamp(current, event)
+      stamp(state.current, event)
       const text = textOfBlocks(content)
       const files = outputFilesOf(content)
       if (text === '' && files.length === 0) continue
-      const seq = typeof event.seq === 'number' ? event.seq : current.seq
+      const seq = typeof event.seq === 'number' ? event.seq : state.current.seq
       const paragraphs = splitParagraphs(text)
       for (let position = 0; position < paragraphs.length; position += 1) {
-        current.paragraphs.push({ seq, kind: 'text', text: paragraphs[position], files: [] })
-        chars += paragraphs[position].length
+        state.current.paragraphs.push({ seq, kind: 'text', text: paragraphs[position], files: [] })
+        state.chars += paragraphs[position].length
       }
       /* A Tool-only step still names files; give them a row of their own so they are searchable. */
       if (files.length > 0 && !files.every((name) => text.includes(name))) {
-        current.paragraphs.push({ seq, kind: 'file', text: '', files })
-        chars += files.join(' ').length
+        state.current.paragraphs.push({ seq, kind: 'file', text: '', files })
+        state.chars += files.join(' ').length
       }
       continue
     }
   }
+  state.processed = limit
 
   /* A Turn that started and ended without any searchable content is not a row. */
-  const kept = questions.filter((question) => question.parts.length > 0 || question.paragraphs.length > 0)
-  let displayTitle = title
+  const kept = state.questions.filter((question) => question.parts.length > 0 || question.paragraphs.length > 0)
+  let displayTitle = state.title
   if (displayTitle === '') {
     for (const question of kept) {
       const first = question.parts.find((part) => part.text !== '')
@@ -1227,17 +1250,33 @@ function parseSession(id, header, events, signature) {
     }
   }
 
-  return {
+  const entry = {
     id,
     cwd: header !== null && header !== undefined && typeof header.cwd === 'string' ? header.cwd : '',
     createdAt: header !== null && header !== undefined && typeof header.createdAt === 'number' ? header.createdAt : 0,
-    title,
+    title: state.title,
     displayTitle,
     signature,
-    chars,
+    chars: state.chars,
     questions: kept,
   }
+  /* Symbol-keyed, so disk JSON never serialises the cyclic parser state. A disk-cache hit has
+     no state and falls back to a full parse; an in-memory live entry resumes from its tail. */
+  Object.defineProperty(entry, SESSION_PARSE_STATE, { value: state, enumerable: false, configurable: true, writable: true })
+  return entry
 }
+
+/** Whether a Turn boundary appeared among events appended after the cached parse. */
+function hasTurnStartBetween(events, start, end) {
+  for (let index = start; index < end; index += 1) {
+    const event = events[index]
+    if (event !== null && typeof event === 'object' && event.type === 'turn/start') return true
+  }
+  return false
+}
+
+/** In-memory continuation marker for a parsed Session entry (never serialised). */
+const SESSION_PARSE_STATE = Symbol('conversation-search parse state')
 
 /** One human question, or null for injected context and non-text inputs. */
 function readQuestion(event) {
