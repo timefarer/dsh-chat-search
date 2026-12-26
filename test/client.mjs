@@ -1540,6 +1540,37 @@ await new Promise((resolve) => setTimeout(resolve, 550))
 await settle('page-load-new', page.Component, pageProps)
 searchDelayMs = 0
 
+/* Chinese input methods feed romanized composition text through onChange. Searching those
+   intermediate strings both pollutes recent history and makes a legitimate "检索中…" pulse. */
+let compTree = renderComponent('page-composition', page.Component, pageProps)
+let compInput = findNode(compTree, 'dsh-cg-input')
+if (compInput === null) {
+  check('the global input is available for the IME test', false)
+} else {
+  lastSearchBody = null
+  compInput.props.onCompositionStart()
+  compTree = renderComponent('page-composition', page.Component, pageProps)
+  compInput = findNode(compTree, 'dsh-cg-input')
+  compInput.props.onChange({ target: { value: 'fang an' } })
+  compTree = renderComponent('page-composition', page.Component, pageProps)
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  check(
+    'IME composition text does not start a search',
+    lastSearchBody === null,
+    JSON.stringify(lastSearchBody),
+  )
+  compInput = findNode(compTree, 'dsh-cg-input')
+  compInput.props.onCompositionEnd({ target: { value: '方案' } })
+  compTree = renderComponent('page-composition', page.Component, pageProps)
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  await settle('page-composition', page.Component, pageProps)
+  check(
+    'the committed IME text is what gets searched',
+    lastSearchBody !== null && lastSearchBody.query === '方案',
+    JSON.stringify(lastSearchBody),
+  )
+}
+
 // #endregion
 
 if (failures.length > 0) {

@@ -339,9 +339,14 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
           filters.write(active).catch(() => {})
           return
         }
-        value.recent = await recent.remember(query)
-        value.filters = await filters.write(active)
+        /* Send first. Persisting history/filters is a convenience, and a rebuild that starts
+           while these promises are pending must not keep the answer from the page. */
+        const immediateRecent = recent.preview(query)
+        if (immediateRecent !== null) value.recent = immediateRecent
+        value.filters = active
         sendJson(res, 200, { ok: true, value })
+        await recent.remember(query)
+        await filters.write(active)
         return
       }
     }
@@ -397,13 +402,19 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
       filters.write(active).catch(() => {})
       return
     }
-    value.recent = await recent.remember(query)
-    value.filters = await filters.write(active)
-    /* Remember the full reply so an identical search can be answered even if the index
-       version changes before its 2-minute stale-result window closes. */
+    /* Send first. A rebuild that starts while history/filter writes are pending must not keep
+       the answer from the page; the client handles an omitted `recent` by recording this query
+       in its own list. Remember the full reply before persistence so the stale path can reuse it. */
+    const immediateRecent = recent.preview(query)
+    if (immediateRecent !== null) value.recent = immediateRecent
+    value.filters = active
     const stored = responseCache.get(cacheKey)
     if (stored !== undefined) stored.full = value
     sendJson(res, 200, { ok: true, value })
+    try {
+      await recent.remember(query)
+      await filters.write(active)
+    } catch {}
   } catch (error) {
     ctx.logger?.warn?.(`conversation-search: ${messageOf(error)}`)
     sendJson(res, 500, { ok: false, error: { code: 'search-failed', message: messageOf(error) } })
@@ -635,6 +646,14 @@ function createRecentStore() {
     await writing
   }
 
+  /* What `remember` will return, without waiting for the history write. */
+  function preview(query) {
+    if (loaded === null) return null
+    const trimmed = query.trim()
+    if (trimmed === '') return loaded.slice()
+    return [trimmed, ...loaded.filter((item) => item !== trimmed)].slice(0, MAX_RECENT)
+  }
+
   async function remember(query) {
     const trimmed = query.trim()
     if (trimmed === '') return read()
@@ -652,7 +671,7 @@ function createRecentStore() {
     return loaded
   }
 
-  return { read, remember, clear }
+  return { read, preview, remember, clear }
 }
 
 // #endregion
