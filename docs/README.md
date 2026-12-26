@@ -5,6 +5,8 @@
 | [SHOWCASE.md](./SHOWCASE.md) | 功能演示：两个入口、结果树示例、五个真实用法、能力边界 |
 | [FEATURES.md](./FEATURES.md) | 功能清单（用户可见能力 + 内部机制） |
 | [KNOWN-ISSUES.md](./KNOWN-ISSUES.md) | 已知限制与暂不支持的行为（轻量清单） |
+| [AI工具与模型清单.md](./AI工具与模型清单.md) | 本项目使用的 AI 工具与模型（按权威源 v1.7 生成） |
+| [T001_SYS-CODE迁移报告.md](./T001_SYS-CODE迁移报告.md) | 2026-12-27 SYS-CODE 历史项目迁移报告与 B050 Debug 红线 |
 
 ## 一句话概述
 
@@ -17,3 +19,4 @@
 - 测试：`test/host.mjs`、`test/client.mjs`（`npm test`）
 - 安装：应用内「插件 → 添加插件」搜 `dsh-chat-search`；或 `dsh plugin add dsh-chat-search`
 - 已知限制：[KNOWN-ISSUES.md](./KNOWN-ISSUES.md)
+- 项目管理（AI 必读）：仓库根目录 `.vibe/00_PROJECT.md`（SYS-CODE 体系）
