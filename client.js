@@ -4100,6 +4100,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       const loadingOlder = useSession((snapshot) => snapshot.loadingOlder)
 
       const [query, setQuery] = useState(() => storedQuery(sessionId))
+      const [composing, setComposing] = useState(false)
       const [filters, setFilters] = useState(() => defaultFilters())
       const [scope, setScope] = useState('all')
       /* The row that was opened last (or that a global jump landed on): both lists mark it the same. */
@@ -4287,6 +4288,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       /* Re-run the search on a short debounce: typing, new Turns, and a finished reply all land here. */
       useEffect(() => {
         const trimmed = query.trim()
+        if (composing) return undefined
         if (trimmed === '') {
           setResults(EMPTY_RESULTS)
           setError('')
@@ -4315,7 +4317,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
           }
         }, SEARCH_DEBOUNCE_MS)
         return () => clearTimeout(timer)
-      }, [query, order, nodeStore, running, filters, scope, sessionId])
+      }, [query, order, nodeStore, running, filters, scope, sessionId, composing])
 
       /* Typing never pages history: the conversation scrollport must stay where the reader left it.
          Only a pick whose row is outside the loaded window loads older pages (see onPick + the
@@ -4708,6 +4710,11 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
               disabled: jumpLocked,
               onChange,
               onKeyDown,
+              onCompositionStart: () => setComposing(true),
+              onCompositionEnd: (event) => {
+                setComposing(false)
+                onChange(event)
+              },
             }),
             query === ''
               ? null
@@ -4853,6 +4860,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       const sessionIndex = useSessions((snapshot) => snapshot.byId)
 
       const [query, setQuery] = useState(() => globalMemory.query)
+      const [composing, setComposing] = useState(false)
       const [scope, setScope] = useState(() => globalMemory.scope)
       const [status, setStatus] = useState(() => globalMemory.status)
       const [result, setResult] = useState(() => globalMemory.result)
@@ -4940,6 +4948,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
 
       useEffect(() => {
         const trimmed = query.trim()
+        if (composing) return undefined
         if (trimmed === '') {
           setStatus('idle')
           setResult(null)
@@ -5030,7 +5039,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
           if (abortRef.current === controller) abortRef.current = null
           controller.abort()
         }
-      }, [query, scope, tick, filters])
+      }, [query, scope, tick, filters, composing])
 
       /* Highlight the words the RESULTS matched, not what is being typed right now: typing must
          not rebuild the whole tree while the next request is in flight. */
@@ -5715,6 +5724,11 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                 disabled: refreshingNow || jumpLocked,
                 onChange,
                 onKeyDown,
+                onCompositionStart: () => setComposing(true),
+                onCompositionEnd: (event) => {
+                  setComposing(false)
+                  onChange(event)
+                },
               }),
               query === ''
                 ? null
