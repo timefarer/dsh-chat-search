@@ -931,6 +931,107 @@ check(
   JSON.stringify(cappedCoverage),
 )
 
+/* `listSessions()` can stall the host for 10+ seconds after a session has just been loaded
+   (observed 14.1s in the 2026-12-27 00:34 reproduction). Periodic maintenance must reuse the
+   last listing; an explicit 刷新索引 (force) is the place to enumerate persisted sessions again. */
+const recordsCacheLog = makeSession('records-cache', '周期重建记录缓存', 'C:/work/records', [
+  { user: '记录缓存探针', replies: [{ text: '记录缓存回复。' }] },
+])
+let recordListCalls = 0
+const recordsCacheIndex = createIndex(
+  {
+    get(name) {
+      if (name === 'sessionQuery') {
+        return {
+          async listSessions() {
+            recordListCalls += 1
+            return [{ header: recordsCacheLog.header, live: false, persisted: true }]
+          },
+          async readSession(id) {
+            if (id !== recordsCacheLog.header.id) throw new Error('missing ' + id)
+            return { header: recordsCacheLog.header, inheritedEventCount: 0, events: recordsCacheLog.events }
+          },
+        }
+      }
+      if (name === 'sessions') return { get: () => undefined, list: () => [] }
+      return undefined
+    },
+  },
+  { includeSubagents: false, diskCache: false },
+)
+const recordsCacheRealNow = Date.now
+let recordsCacheNow = Date.now()
+Date.now = () => recordsCacheNow
+try {
+  await recordsCacheIndex.ensure(false, true)
+  check('the initial build enumerates persisted sessions', recordListCalls === 1, String(recordListCalls))
+  recordListCalls = 0
+  recordsCacheNow += 31_000
+  await recordsCacheIndex.ensure(false, true)
+  check('periodic maintenance reuses the cached session listing', recordListCalls === 0, String(recordListCalls))
+  recordsCacheNow += 31_000
+  await recordsCacheIndex.ensure(true, true)
+  check('an explicit index refresh enumerates persisted sessions again', recordListCalls === 1, String(recordListCalls))
+} finally {
+  Date.now = recordsCacheRealNow
+}
+
+/* `snapshotEvents()` on a freshly loaded, huge live Session can hold the host thread for seconds.
+   The maintainer must compare `seq` (cheap length) and use `readEvents()` when it really has to
+   parse a changed live Session. */
+const seqLog = makeSession('seq-signature', 'live 序号签名', 'C:/work/seq', [
+  { user: '序号签名探针', replies: [{ text: '序号签名回复。' }] },
+])
+let seqSnapshotCalls = 0
+const seqLive = {
+  id: seqLog.header.id,
+  header: seqLog.header,
+  get seq() {
+    return seqLog.events.length
+  },
+  snapshotEvents() {
+    seqSnapshotCalls += 1
+    return seqLog.events
+  },
+  readEvents: async () => seqLog.events,
+}
+const seqIndex = createIndex(
+  {
+    get(name) {
+      if (name === 'sessions') {
+        return {
+          get: (id) => (id === seqLive.id ? seqLive : undefined),
+          list: () => [seqLive],
+        }
+      }
+      if (name === 'sessionQuery') {
+        return {
+          async listSessions() {
+            return [{ header: seqLog.header, live: true, persisted: false }]
+          },
+          async readSession() {
+            throw new Error('live session should not fall back to stored read')
+          },
+        }
+      }
+      return undefined
+    },
+  },
+  { includeSubagents: false, diskCache: false },
+)
+const seqRealNow = Date.now
+let seqNow = Date.now()
+Date.now = () => seqNow
+try {
+  await seqIndex.ensure(false, true)
+  check('a live Session is read through readEvents(), not a materialised snapshot', seqSnapshotCalls === 0, String(seqSnapshotCalls))
+  seqNow += 31_000
+  await seqIndex.ensure(false, true)
+  check('liveChanged uses seq, never snapshotEvents', seqSnapshotCalls === 0, String(seqSnapshotCalls))
+} finally {
+  Date.now = seqRealNow
+}
+
 fs.rmSync(profileDir, { recursive: true, force: true })
 
 // #endregion
