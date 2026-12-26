@@ -746,9 +746,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark:hover{background:rgba(74,144,255,.24);box-shadow:0 0 0 1px rgba(74,144,255,.35)}',
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked,.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked:hover{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.45);color:inherit}',
       /* A long wait needs a clear, blocking signal; the scrim sits above both the page and its panel. */
-      '.dsh-jump-mask{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;border-radius:inherit;background:var(--dsw-alias-bg-mask-2,rgba(0,0,0,.12));cursor:progress;overscroll-behavior:contain;animation:dsh-cg-mask-in .12s ease-out}',
-      /* The right panel keeps its search/filters readable; the mask owns only the result area,
-         with breathing room from the panel edge and a softer neutral scrim. */
+      '.dsh-jump-mask{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;border-radius:inherit;background:rgba(0,0,0,.06);background:color-mix(in srgb,var(--dsw-alias-bg-mask-2,rgba(0,0,0,.12)) 55%,transparent);cursor:progress;overscroll-behavior:contain;animation:dsh-cg-mask-in .12s ease-out}',
+      /* The panel mask covers the search field too, with 8px breathing room from the panel edge. */
       '.dsh-csearch-root>.dsh-jump-mask{inset:8px;border-radius:14px}',
       /* The global mask follows the centred search column instead of spanning the whole main pane. */
       '.dsh-cg-page>.dsh-jump-mask{top:8px;bottom:8px;left:50%;right:auto;width:100%;max-width:1080px;transform:translateX(-50%);border-radius:14px}',
