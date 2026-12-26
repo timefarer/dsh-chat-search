@@ -662,8 +662,8 @@ if (!/\.dsh-cg-page>\.dsh-jump-mask\{[^}]*max-width:1080px[^}]*translateX\(-50%\
   console.error('FAIL: the global mask does not follow the centred content column')
   process.exit(1)
 }
-if (!/\.dsh-jump-mask\{[^}]*background:var\(--dsw-alias-bg-mask-2/.test(code)) {
-  console.error('FAIL: the mask does not reuse the DSH subtle neutral mask colour')
+if (!/\.dsh-jump-mask\{[^}]*color-mix\([^}]*--dsw-alias-bg-mask-2[^}]*55%/.test(code)) {
+  console.error('FAIL: the mask does not thin the DSH subtle neutral mask colour')
   process.exit(1)
 }
 /* The two settings controls need a stronger border than the host's faint dividers. */

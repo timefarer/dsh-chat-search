@@ -331,6 +331,14 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
             coverage: index.coverage(),
           },
         }
+        if (index.isBuilding()) {
+          /* No await before responding: a background build can hold the loop next. */
+          value.filters = active
+          sendJson(res, 200, { ok: true, value })
+          recent.remember(query).catch(() => {})
+          filters.write(active).catch(() => {})
+          return
+        }
         value.recent = await recent.remember(query)
         value.filters = await filters.write(active)
         sendJson(res, 200, { ok: true, value })
@@ -377,7 +385,18 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
         coverage: index.coverage(),
       },
     }
-    /* Recorded only after the search succeeded, so a failed request never enters history. */
+    /* Recorded only after the search succeeded, so a failed request never enters history. A build
+       in flight can starve the loop for seconds, so in that case send the answer without any
+       await first and let history/filter persistence follow. */
+    if (index.isBuilding()) {
+      value.filters = active
+      const stored = responseCache.get(cacheKey)
+      if (stored !== undefined) stored.full = value
+      sendJson(res, 200, { ok: true, value })
+      recent.remember(query).catch(() => {})
+      filters.write(active).catch(() => {})
+      return
+    }
     value.recent = await recent.remember(query)
     value.filters = await filters.write(active)
     /* Remember the full reply so an identical search can be answered even if the index
@@ -971,8 +990,35 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
                 return cachedEntry
               }
             }
-            const log = events === undefined ? (await query.readSession(id)).events : events
-            const entry = await parseSession(id, record.header, log, signature, events === undefined ? undefined : hit)
+            let observation = null
+            let log = events
+            if (events === undefined && typeof query.observeSession === 'function') {
+              try {
+                observation = await query.observeSession(id, { projectionMode: 'none' })
+                if (observation !== null && observation !== undefined && Array.isArray(observation.events)) {
+                  log = observation.events
+                }
+              } catch {
+                observation = null
+              }
+            }
+            if (log === undefined) {
+              if (observation !== null) {
+                if (typeof observation.dispose === 'function') observation.dispose()
+                else if (typeof observation[Symbol.dispose] === 'function') observation[Symbol.dispose]()
+              }
+              observation = null
+              log = (await query.readSession(id)).events
+            }
+            let entry
+            try {
+              entry = await parseSession(id, record.header, log, signature, events === undefined ? undefined : hit)
+            } finally {
+              if (observation !== null) {
+                if (typeof observation.dispose === 'function') observation.dispose()
+                else if (typeof observation[Symbol.dispose] === 'function') observation[Symbol.dispose]()
+              }
+            }
             if (events === undefined) {
               stored.set(id, { entry, at: Date.now() })
               if (persistentCache && diskSignature !== undefined) pendingWrites.push({ id, diskSignature, entry })
@@ -1073,6 +1119,7 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     builtAt: () => builtAt,
     buildMs: () => buildMs,
     buildId: () => buildId,
+    isBuilding: () => building !== null,
     current: () => cache,
     cache: () => ({ hits: cacheHits, candidates: cacheCandidates }),
     progress: () => progress,

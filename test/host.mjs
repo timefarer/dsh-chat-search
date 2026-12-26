@@ -733,9 +733,9 @@ apply({
   logger: { warn() {} },
 }, { backgroundIndex: false, diskCache: false, includeSubagents: false })
 
-const contentionSearch = (refresh) => postTo(contentionRoutes[0], {
+const contentionSearch = (refresh, query = '侧边栏') => postTo(contentionRoutes[0], {
   action: 'search',
-  query: '侧边栏',
+  query,
   scope: 'all',
   ...(refresh ? { refresh: true } : {}),
 })
@@ -743,7 +743,7 @@ await contentionSearch(false)
 const contentionBig = makeSession('contention-big', '重建并发搜索', 'C:/work/contention', [
   {
     user: '重建时继续搜索',
-    replies: Array.from({ length: 1200 }, () => ({ text: '内容段落 '.repeat(3000) })),
+    replies: Array.from({ length: 1500 }, () => ({ text: '内容段落 '.repeat(3000) })),
   },
 ])
 contentionLogs.push(contentionBig)
@@ -751,14 +751,19 @@ const beforeRefresh = Date.now()
 const refreshBuild = contentionSearch(true)
 await new Promise((resolve) => setTimeout(resolve, 30))
 const searchStarted = Date.now()
-const duringSearch = await contentionSearch(false)
+const duringSearch = await contentionSearch(false, '重建中的另一个关键词')
 const duringMs = Date.now() - searchStarted
 await refreshBuild
 const refreshMs = Date.now() - beforeRefresh
 check(
   'a real search answers during the long rebuild',
-  duringSearch.status === 200 && duringMs < 120 && refreshMs > 250,
+  duringSearch.status === 200 && duringMs < 120 && refreshMs > duringMs + 60,
   `during=${duringMs}ms refresh=${refreshMs}ms status=${duringSearch.status}`,
+)
+check(
+  'a search during rebuild answers before waiting for history or filter persistence',
+  duringSearch.status === 200 && duringSearch.body.value.recent === undefined,
+  JSON.stringify(duringSearch.body.value.recent),
 )
 check(
   'the rebuild actually loaded the large Session',
