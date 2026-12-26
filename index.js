@@ -904,6 +904,11 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
   let lastLiveFingerprint = null
   /* Monotonic across restarts, so a rebuilt corpus can never reuse an older response cache key. */
   let buildId = 0
+  /* `listSessions()` can hold the host event loop for several seconds after a session is
+     opened/loaded. Periodic maintenance reuses the last listing; opening a live session still
+     adds it through the live list below. Only the initial build and an explicit refresh
+     ("刷新索引", force=true) enumerate persisted sessions again. */
+  let cachedRecords = null
   /* Diagnostic counters for the last build: how many persisted Sessions had a usable cache entry. */
   let cacheHits = 0
   let cacheCandidates = 0
@@ -929,7 +934,8 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     const query = ctx.get('sessionQuery')
     if (query === undefined) throw new Error('sessionQuery is unavailable')
     const liveSessions = ctx.get('sessions')
-    const records = await query.listSessions()
+    const records =
+      force === true || cachedRecords === null ? await query.listSessions() : cachedRecords.slice()
     /* A conversation that just started may not be on disk yet, so `listSessions()` misses it while
        its events are already live. Add those sessions so searching during a fresh chat works. */
     const liveList =
@@ -946,6 +952,7 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
       records.push({ header: liveHeader.id === session.id ? liveHeader : { ...liveHeader, id: session.id } })
       knownIds.add(session.id)
     }
+    cachedRecords = records
     const includeSubagents = settings.includeSubagents === true
     const eligibleRecords = includeSubagents
       ? records
@@ -973,11 +980,20 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
           const id = record.header.id
           try {
             const live = liveSessions === undefined ? undefined : liveSessions.get(id)
-            const events = live === undefined ? undefined : live.snapshotEvents()
-            if (events === undefined) storedCount += 1
-            else liveCount += 1
+            const isLive = live !== undefined
+            /* `seq` is a cheap length read; only materialise a live Session's events when it
+               actually needs to be parsed. */
+            const liveLength = isLive
+              ? typeof live.seq === 'number'
+                ? live.seq
+                : typeof live.snapshotEvents === 'function'
+                  ? live.snapshotEvents().length
+                  : undefined
+              : undefined
+            if (isLive) liveCount += 1
+            else storedCount += 1
             const diskSignature =
-              events === undefined
+              !isLive
                 ? diskSignatures.get(id) ||
                   diskSignatures.get('session-' + id) ||
                   diskSignatures.get(id.replace(/^session-/, ''))
@@ -987,15 +1003,17 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
                15s maintainer pass reuse all unchanged Sessions instead of re-reading the
                entire 100+ MB corpus. Without a usable signature it falls back to the old read. */
             const signature =
-              events === undefined
+              !isLive
                 ? diskSignature === undefined
                   ? 'stored'
                   : `stored:${diskSignature.size}:${diskSignature.mtimeMs}`
-                : `live:${events.length}`
+                : liveLength === undefined
+                  ? 'live'
+                  : `live:${liveLength}`
             const hit = cache.get(id)
             if (hit !== undefined && hit.signature === signature) return hit
             const kept = stored.get(id)
-            if (events === undefined && kept !== undefined && Date.now() - kept.at < STORED_REUSE_MS) {
+            if (!isLive && kept !== undefined && Date.now() - kept.at < STORED_REUSE_MS) {
               return kept.entry
             }
             if (persistentCache && diskSignature !== undefined && !force) {
@@ -1010,8 +1028,17 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
               }
             }
             let observation = null
-            let log = events
-            if (events === undefined && typeof query.observeSession === 'function') {
+            let log
+            if (isLive) {
+              if (typeof live.readEvents === 'function') {
+                try {
+                  log = await live.readEvents()
+                } catch {
+                  log = undefined
+                }
+              }
+              if (log === undefined && typeof live.snapshotEvents === 'function') log = live.snapshotEvents()
+            } else if (typeof query.observeSession === 'function') {
               try {
                 observation = await query.observeSession(id, { projectionMode: 'none' })
                 if (observation !== null && observation !== undefined && Array.isArray(observation.events)) {
@@ -1031,14 +1058,14 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
             }
             let entry
             try {
-              entry = await parseSession(id, record.header, log, signature, events === undefined ? undefined : hit)
+              entry = await parseSession(id, record.header, log, signature, isLive ? hit : undefined)
             } finally {
               if (observation !== null) {
                 if (typeof observation.dispose === 'function') observation.dispose()
                 else if (typeof observation[Symbol.dispose] === 'function') observation[Symbol.dispose]()
               }
             }
-            if (events === undefined) {
+            if (!isLive) {
               stored.set(id, { entry, at: Date.now() })
               if (persistentCache && diskSignature !== undefined) pendingWrites.push({ id, diskSignature, entry })
             }
@@ -1105,6 +1132,9 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
 
   return {
     async ensure(force, quiet) {
+      /* A build already knows about live changes and will refresh its own fingerprint when it
+         finishes, so do not repeat the live check while one is running. */
+      if (building !== null) return building
       const now = Date.now()
       const age = now - builtAt
       if (!force && cache.size > 0) {
@@ -1127,7 +1157,6 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
           }
         }
       }
-      if (building !== null) return building
       building = rebuild(force, quiet).finally(() => {
         building = null
         const live = liveChanged(ctx, cache, settings.includeSubagents === true)
@@ -1163,11 +1192,17 @@ function liveChanged(ctx, cache, includeSubagents) {
     if (includeSubagents !== true && isSubagentHeader(session.header)) continue
     const entry = cache.get(session.id)
     if (entry === undefined) missing = true
-    if (typeof session.snapshotEvents !== 'function') continue
-    const events = session.snapshotEvents()
-    parts.push(`${session.id}:${events.length}`)
+    /* `seq` is the log length without materialising the event array; this check runs every 15s. */
+    const count =
+      typeof session.seq === 'number'
+        ? session.seq
+        : typeof session.snapshotEvents === 'function'
+          ? session.snapshotEvents().length
+          : undefined
+    if (count === undefined) continue
+    parts.push(`${session.id}:${count}`)
     if (entry === undefined) continue
-    if (entry.signature !== `live:${events.length}`) moved = true
+    if (entry.signature !== `live:${count}`) moved = true
   }
   return { moved, missing, fingerprint: parts.join('|') }
 }
