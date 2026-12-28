@@ -205,7 +205,7 @@ const zh = {
   'search.emptyBody': '换个关键词，或放宽日期/轮次筛选。',
   'search.scope': '搜索范围',
   'hint.title': '搜索当前会话',
-  'hint.body': '支持搜索问题、段落与文件名；点击结果即可跳转并高亮。',
+  'hint.body': '支持搜索问题、段落与文件名；点击结果即可跳转。',
   'group.turn': '第 {turn} 轮',
   'group.noQuestion': '（无提问文本）',
   'role.user': '提问',
@@ -619,6 +619,13 @@ if (plugin.build !== 'v' + manifest.version) {
   console.error('FAIL: build badge', plugin.build, '!= manifest version', manifest.version)
   process.exit(1)
 }
+if (
+  manifest.engines?.dsh !== '>=0.2.0-rc.1 <0.5.0-0' ||
+  manifest.dsh?.compatibility?.dsh !== manifest.engines?.dsh
+) {
+  console.error('FAIL: DSH compatibility ranges drifted or lost 0.4.x support')
+  process.exit(1)
+}
 
 /* The CSS selector and the registry key must agree, or the native highlight silently paints nothing. */
 const highlightRule = code.match(/::highlight\(([^)]+)\)/)
@@ -703,7 +710,7 @@ if (zhBlock.includes('检索')) {
   process.exit(1)
 }
 if (
-  !zhBlock.includes("'hint.body': '支持搜索问题、段落与文件名；点击结果即可跳转并高亮。'") ||
+  !zhBlock.includes("'hint.body': '支持搜索问题、段落与文件名；点击结果即可跳转。'") ||
   !zhBlock.includes("'tab.guideDesc': '搜索当前会话的问题、段落与文件名'")
 ) {
   console.error('FAIL: session-search descriptions do not use the question/paragraph search targets')
@@ -803,7 +810,7 @@ const panelHintText = flatten(panelTree).join('|').replace(/\|/g, '')
 check(
   'the empty session-search hint is concise and uses the panel wording',
   panelHintText.includes('搜索当前会话') &&
-    panelHintText.includes('支持搜索问题、段落与文件名；点击结果即可跳转并高亮。') &&
+    panelHintText.includes('支持搜索问题、段落与文件名；点击结果即可跳转。') &&
     !panelHintText.includes('多个关键词用空格分隔'),
   panelHintText.slice(0, 220),
 )

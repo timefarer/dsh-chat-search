@@ -12,6 +12,7 @@
 - **其他改进**：插件设置页输入框边界更清晰；全局结果的具体命中词可单独点击，整行点击默认选中第一处；从会话返回全局搜索不再误显示整页「正在建立索引…」；相对时间筛选不再显示原始键名。
 - **已知问题（DSH 侧，尚未修复）**：DSH 0.4.0-rc.1 在渲染包含大量事件且带交付文件卡片的回合时，可能在 Host 主线程全量复制会话，使全局搜索等请求排队数十秒。根因已定位到 DSH，修复需等待上游；本插件只提供等待说明，无法消除这段阻塞。
 - **升级提示**：1.4.0 默认不再索引子代理会话；如果依赖这部分内容，请在插件页打开「包含子代理会话」。无需手工修改配置文件。
+- **兼容范围**：支持 DSH `>=0.2.0-rc.1 <0.5.0-0`（0.2.0-rc.1 至 0.4.x）；已在 DSH 0.4.0-rc.1 上验证，不包含 0.5.0 及其预发布版本。
 
 **English**
 
@@ -25,6 +26,7 @@
 - **Other improvements**: clearer borders on plugin-page inputs; individual hit words in global results are clickable and clicking a row selects the first hit; returning from a session no longer flashes a full-page “Building the index…”; relative time filters no longer show raw key names.
 - **Known issue (DSH side, not fixed)**: on DSH 0.4.0-rc.1, rendering a large turn with deliverable file cards can cause DSH to copy a whole live session on its Host thread, queueing global search and other requests for tens of seconds. The root cause is in DSH and awaits an upstream fix; this plugin can only explain the wait and cannot remove the stall.
 - **Upgrade note**: 1.4.0 excludes subagent sessions by default. If you rely on them, turn on **Include subagent sessions** on the plugin page. No manual config migration is needed.
+- **Compatibility**: supports DSH `>=0.2.0-rc.1 <0.5.0-0` (0.2.0-rc.1 through 0.4.x); verified on DSH 0.4.0-rc.1 and excludes 0.5.0 and its prereleases.
 
 ## 1.3.3
 

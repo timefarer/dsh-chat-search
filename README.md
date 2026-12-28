@@ -10,7 +10,7 @@
 
 默认只看最近 14 天、每个会话最近 30 轮；可在插件页调整，或把任一项设为不限。
 
-> 状态：1.3.3，已在 DSH 0.3.0-rc.1 上验证；支持 DSH ≥ 0.2.0-rc.1。
+> 状态：1.3.3，已在 DSH 0.4.0-rc.1 上验证；支持 DSH 0.2.0-rc.1 至 0.4.x（`>=0.2.0-rc.1 <0.5.0-0`）。
 > 插件使用少量未公开的 DOM 锚点与客户端服务，DSH 升级后可能失效，我们会尽快跟进。
 
 ## 哪里能用
@@ -104,7 +104,7 @@ dsh plugin add link:<本目录路径>
 
 ## 兼容性与限制
 
-- 目标 DSH `>=0.2.0-rc.1`；使用官方 `slots` / `sidebar` / `shortcuts` / `webServer` / `sessionQuery` / `uiWorkspace` 接口，
+- 目标 DSH `>=0.2.0-rc.1 <0.5.0-0`（0.2.0-rc.1 至 0.4.x；已在 0.4.0-rc.1 上验证）；使用官方 `slots` / `sidebar` / `shortcuts` / `webServer` / `sessionQuery` / `uiWorkspace` 接口，
   以及 `data-chat-node-key`、`data-chat-flow` 两个 DOM 锚点。
 - 索引每 15 秒轻量检查；自动重建有 30 秒 TTL 和安全间隔，流式回复期间等事件数稳定后才重建，搜索本身不触发重建；语料上限 400 会话 / 800 万字符；超出时全局页会显示实际覆盖率。单次响应最多 30 会话 × 12 问题 × 8 段落。
 - 不支持正则；没有“包含注入上下文”开关；不对外提供 HTTP 检索接口。
@@ -129,7 +129,7 @@ npm test        # Host 无头测试 + 客户端无头测试
 
 Conversation search for DeepSeek Harness (`dsh`): a right-sidebar panel and a full-page global search,
 paragraph and **file-name** matching, a session → question → paragraph tree, a date/turn filter window,
-and a jump that highlights the matched words. Targets DSH ≥ 0.2.0-rc.1; MIT.
+and a jump that highlights the matched words. Targets DSH `>=0.2.0-rc.1 <0.5.0-0`; MIT.
 
 ## License
 

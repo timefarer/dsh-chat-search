@@ -12,7 +12,7 @@ on the highlighted words. Results expand as session → question → paragraph.
 The default window is the last 14 days and the latest 30 turns of each session. Both can be changed on
 the plugin page or set to unlimited.
 
-> Status: 1.3.3, verified on DSH 0.3.0-rc.1; targets DSH ≥ 0.2.0-rc.1. Best effort — the plugin uses a
+> Status: 1.3.3, verified on DSH 0.4.0-rc.1; targets DSH `>=0.2.0-rc.1 <0.5.0-0`. Best effort — the plugin uses a
 > few undocumented DOM anchors and client services, so a future DSH release may break it; fixes follow quickly.
 
 ## Where it is
@@ -133,7 +133,7 @@ There are no external URLs, no telemetry, and no update checks.
 
 ## Compatibility and limits
 
-- Targets DSH `>=0.2.0-rc.1`; uses the official `slots` / `sidebar` / `shortcuts` / `webServer` /
+- Targets DSH `>=0.2.0-rc.1 <0.5.0-0` (0.2.0-rc.1 through 0.4.x; verified on 0.4.0-rc.1); uses the official `slots` / `sidebar` / `shortcuts` / `webServer` /
   `sessionQuery` / `uiWorkspace` APIs, plus the `data-chat-node-key` and `data-chat-flow` DOM anchors.
 - The index is rebuilt at most every 30 s; corpora are capped at 400 sessions / 8M characters, and the
   global page reports the actual coverage when a cap is hit. One response returns at most 30
