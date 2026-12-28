@@ -2,14 +2,11 @@
 
 ## 1.4.1
 
-本版包含 1.4.0 之后完成的插件概述页、截图与设置页聚焦样式更新，并完整保留 **1.4.0 的功能更新**。从 1.3.3 直接升级的用户会一并获得下面「1.4.0 的更新」的全部内容；已经使用 1.4.0 的用户只需看「1.4.1 的变更」。
+本版包含设置页输入框聚焦样式修复，并完整保留 **1.4.0 的功能更新**。从 1.3.3 直接升级的用户会一并获得下面「1.4.0 的更新」的全部内容；已经使用 1.4.0 的用户只需看下面的 1.4.1 修正。
 
 ### 1.4.1 的变更
 
 - **设置页输入框聚焦样式修正**：设置页的「默认每会话轮次」输入框与「默认时间范围」下拉按钮获得焦点时，边框直接变为 DSH 业务蓝，不再叠加带偏移的描边，避免旧边框与新高亮同时可见。
-- **插件概述页适配「设置 / 概述」分栏**：DSH 0.4.0-rc.1 的插件详情将设置与概述分成两个标签页后，概述保留全局搜索和会话搜索两个入口的示例，两张截图相邻展示，去掉与设置重复的快捷键和开关说明；相关入口统一指向「设置」。
-- **更新 1.4.0 界面截图**：替换全局搜索、会话搜索两张截图，保留编号标注与图例；去除工作区/会话列表、账号与费用信息，并模糊侧栏「自动化任务」下方的第三方插件名称。
-- **说明与元数据对齐**：插件简介统一使用「问题、段落、文件名」，补全搜索范围、两个入口和快捷键；README 与相关文档的设置入口改为 `插件 → 会话搜索 → 设置`。
 
 ### 1.4.0 的更新（已包含在本版）
 
@@ -27,14 +24,11 @@
 
 **English**
 
-This release ships the plugin overview, screenshot and settings-focus updates completed after 1.4.0, and includes **all of the 1.4.0 feature updates**. If you upgrade directly from 1.3.3, the included 1.4.0 updates below apply as well; if you already use 1.4.0, only the 1.4.1 changes are new.
+This release includes the settings-control focus fix and **all of the 1.4.0 feature updates**. If you upgrade directly from 1.3.3, the included 1.4.0 updates below apply as well; if you already use 1.4.0, only the 1.4.1 fix is new.
 
 ### Changes in 1.4.1
 
 - **Settings control focus fixed**: focusing the default-turns input or the default-time-range trigger now turns its border directly into DSH business blue. The offset outline that left the old border visible is gone.
-- **Overview adapted to the Settings / Overview split**: with DSH 0.4.0-rc.1 splitting the plugin page into Settings and Overview tabs, the overview keeps both Global search and Conversation search examples, places the two screenshots together, and removes shortcut and switch descriptions that belong in Settings. Settings references now point to the Settings tab.
-- **Fresh 1.4.0 screenshots**: both screenshots were replaced and keep their numbered callouts and legends. Workspace and session lists, account and billing details, and third-party plugin names under “Automation” in the sidebar are removed or blurred.
-- **Copy and metadata aligned**: plugin descriptions use questions, paragraphs and file names and now cover search scopes, both entry points and shortcuts; README and related docs point to Plugins → Session search → Settings.
 
 ### Included updates from 1.4.0
 
