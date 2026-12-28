@@ -119,6 +119,9 @@ window.__ModuleLoader__.load({
 const GLOBAL_DEBOUNCE_MS = 320
 /** A normal local search finishes in well under this; don't flash "检索中…" for it. */
 const GLOBAL_LOADING_DELAY_MS = 500
+/** B050 TEMP UX: after this long, say that the visible search is still waiting and why.
+    Delete with the slow-search notice once DSH no longer stalls large live sessions. */
+const GLOBAL_SLOW_WAIT_MS = 2_500
 /** A search that never settles must not leave the page on "检索中" forever. */
 /* Cold builds can take tens of seconds on machines with many large logs; repeat searches answer
    from the in-memory corpus, but the first search after start-up still deserves a wider net. */
@@ -192,6 +195,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.search': '搜索',
       'global.idle': '输入关键词开始全局检索',
       'global.loading': '检索中…',
+      'global.slow.title': '搜索仍在等待 DSH 响应',
+      'global.slow.stale': '下方仍是上一次搜索的结果，不是本次搜索的结果。',
+      'global.slow.waiting': '搜索请求已发出，正在等待 DSH 返回。',
+      'global.slow.note': '如果刚从大会话返回，DSH 可能正在处理会话数据；结果返回后会自动更新，无需重复搜索。',
       'global.empty': '没有匹配的内容',
       'global.emptyBody': '换个关键词，或放宽日期/轮次筛选。',
       'global.error': '检索失败',
@@ -346,6 +353,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.search': 'Search',
       'global.idle': 'Type keywords to search every session',
       'global.loading': 'Searching…',
+      'global.slow.title': 'Still waiting for DSH to respond',
+      'global.slow.stale': 'The results below are from the previous search, not this one.',
+      'global.slow.waiting': 'The search request has been sent and is waiting for DSH to answer.',
+      'global.slow.note': 'If you just returned from a large session, DSH may still be processing its data. Results will update automatically when the response arrives — no need to search again.',
       'global.empty': 'No matches',
       'global.emptyBody': 'Try another keyword, or widen the date/turn filter.',
       'global.error': 'Search failed',
@@ -525,6 +536,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cg-spinner-sm{width:11px;height:11px;border-width:1.5px;margin-right:5px;vertical-align:-1px}',
       '.dsh-spin{flex:none;color:var(--dsw-alias-brand-primary);animation:dsh-cg-spin .9s linear infinite}',
       '.dsh-cg-pulse{display:inline-flex;align-items:center;color:var(--dsw-alias-brand-primary)}',
+      /* B050 TEMP UX: one honest, non-blocking notice for a search that is visibly waiting. */
+      '.dsh-cg-slow{display:flex;flex-direction:column;gap:3px;margin:8px 0 2px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.55}',
+      '.dsh-cg-slow-title{display:flex;align-items:center;gap:6px;color:var(--dsw-alias-label-primary);font-weight:600;line-height:1.45}',
+      '.dsh-cg-slow-text{margin:0}',
       '.dsh-cg-pill{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);z-index:2000;display:flex;align-items:center;gap:12px;max-width:min(560px,90vw);padding:12px 18px;border:.5px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-overlay);box-shadow:0 18px 48px rgba(0,0,0,.2);cursor:progress;pointer-events:none;animation:dsh-cg-mask-in .14s ease-out}',
       '.dsh-cg-tree{display:flex;flex-direction:column;gap:8px}',
       '.dsh-cg-session{border:.5px solid rgba(127,127,127,.28);border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05)}',
@@ -4852,6 +4867,18 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       )
     }
 
+    /* B050 TEMP UX (remove when DSH fixes its Host stall): a static, truthful explanation for a
+       search that is still visibly waiting. It does not shorten the wait or fake progress. */
+    function slowSearchView(t, stale) {
+      return h(
+        'div',
+        { className: 'dsh-cg-slow', role: 'status', 'aria-live': 'polite' },
+        h('div', { className: 'dsh-cg-slow-title' }, spinner('sm'), h('strong', null, t('global.slow.title'))),
+        h('p', { className: 'dsh-cg-slow-text' }, t(stale ? 'global.slow.stale' : 'global.slow.waiting')),
+        h('p', { className: 'dsh-cg-slow-text' }, t('global.slow.note')),
+      )
+    }
+
     /** The left rail's page: scope chips, one query box, and the three-layer result tree. */
     function GlobalSearchPage(props) {
       const t = props.t
@@ -4863,6 +4890,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       const [composing, setComposing] = useState(false)
       const [scope, setScope] = useState(() => globalMemory.scope)
       const [status, setStatus] = useState(() => globalMemory.status)
+      /* B050 TEMP UX: set only after a visible search has waited past the normal fast path. */
+      const [slowSearch, setSlowSearch] = useState(false)
       const [result, setResult] = useState(() => globalMemory.result)
       const [error, setError] = useState(() => globalMemory.error)
       const [expanded, setExpanded] = useState(() => defaultOpen(globalMemory.result))
@@ -4948,6 +4977,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
 
       useEffect(() => {
         const trimmed = query.trim()
+        setSlowSearch(false)
         if (composing) return undefined
         if (trimmed === '') {
           setStatus('idle')
@@ -4974,18 +5004,24 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         firstSearch.current = false
         let watchdog = null
         let loadingTimer = null
+        let slowTimer = null
         const timer = setTimeout(() => {
           if (!quietRevalidate) {
             loadingTimer = setTimeout(() => {
               loadingTimer = null
               if (!controller.signal.aborted) setStatus('loading')
             }, GLOBAL_LOADING_DELAY_MS)
+            slowTimer = setTimeout(() => {
+              slowTimer = null
+              if (!controller.signal.aborted) setSlowSearch(true)
+            }, GLOBAL_SLOW_WAIT_MS)
           }
           watchdog = setTimeout(() => {
             if (controller.signal.aborted) return
             controller.abort()
             const message = t('global.timeout')
             setStatus('error')
+            setSlowSearch(false)
             setRefreshing(false)
             setError(message)
             globalMemory.status = 'error'
@@ -4996,6 +5032,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
               if (controller.signal.aborted) return
               if (watchdog !== null) clearTimeout(watchdog)
               if (loadingTimer !== null) clearTimeout(loadingTimer)
+              if (slowTimer !== null) clearTimeout(slowTimer)
               /* The Host owns the persisted history; fall back to local memory if it has none. */
               if (Array.isArray(value.recent)) {
                 recentQueries.length = 0
@@ -5006,6 +5043,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
               setRecent(recentQueries.slice())
               setResult(value)
               setStatus('ready')
+              setSlowSearch(false)
               setRefreshing(false)
               setError('')
               setExpanded(defaultOpen(value))
@@ -5020,11 +5058,13 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
               if (controller.signal.aborted) return
               if (watchdog !== null) clearTimeout(watchdog)
               if (loadingTimer !== null) clearTimeout(loadingTimer)
+              if (slowTimer !== null) clearTimeout(slowTimer)
               const message =
                 failure !== null && typeof failure === 'object' && typeof failure.message === 'string'
                   ? failure.message
                   : String(failure)
               setStatus('error')
+              setSlowSearch(false)
               setRefreshing(false)
               setError(message)
               globalMemory.status = 'error'
@@ -5036,6 +5076,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
           clearTimeout(timer)
           if (watchdog !== null) clearTimeout(watchdog)
           if (loadingTimer !== null) clearTimeout(loadingTimer)
+          if (slowTimer !== null) clearTimeout(slowTimer)
           if (abortRef.current === controller) abortRef.current = null
           controller.abort()
         }
@@ -5619,6 +5660,9 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       const firstBuild =
         result === null && (indexUnknown || (indexBuilt !== true && (building || status === 'loading')))
       const refreshingNow = indexBuilt === true && (building || refreshing)
+      /* B050 TEMP UX: only for a search the reader can already see waiting. The silent first
+         revalidation after a remount never sets `loading`, and a build has its own progress. */
+      const showSlowWait = slowSearch && status === 'loading' && !firstBuild && !building
       const indeterminateBar = h(
         'div',
         { className: 'dsh-cg-progress dsh-cg-progress--indeterminate' },
@@ -5652,12 +5696,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
           h('button', { type: 'button', className: 'dsh-cg-submit', onClick: submit }, t('global.retry')),
         )
       } else if (result === null) {
-        body = h(
-          'div',
-          { className: 'dsh-cg-state' },
-          h('div', { className: 'dsh-cg-state dsh-cg-state--row' }, spinner(), h('span', null, t('global.loading'))),
-          buildBar,
-        )
+        body = showSlowWait
+          ? null
+          : h(
+              'div',
+              { className: 'dsh-cg-state' },
+              h('div', { className: 'dsh-cg-state dsh-cg-state--row' }, spinner(), h('span', null, t('global.loading'))),
+              buildBar,
+            )
       } else if (sessions.length === 0) {
         body = h(
           'div',
@@ -5808,6 +5854,9 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         h(
           'div',
           { className: 'dsh-cg-body', ref: bodyRef, onKeyDown: onListKeyDown },
+          showSlowWait
+            ? slowSearchView(t, result !== null && !resultMatchesQuery)
+            : null,
           stats === null
             ? null
             : h(
@@ -5838,7 +5887,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                   t('global.scopeHint.' + (scope === 'session-question' ? 'sessionQuestion' : scope)),
                 ),
                 h('span', { className: 'dsh-cg-stats-text dsh-cg-stats-meta' }, filtersSummary(t, filters)),
-                status === 'loading' && !refreshing && !revalidating
+                status === 'loading' && !refreshing && !revalidating && !showSlowWait
                   ? h('span', { className: 'dsh-cg-pulse' }, spinner('sm'), t('global.loading'))
                   : null,
                 stats.truncated

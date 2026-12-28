@@ -236,6 +236,10 @@ const zh = {
   'global.search': '搜索',
   'global.idle': '输入关键词开始全局检索',
   'global.loading': '检索中…',
+  'global.slow.title': '搜索仍在等待 DSH 响应',
+  'global.slow.stale': '下方仍是上一次搜索的结果，不是本次搜索的结果。',
+  'global.slow.waiting': '搜索请求已发出，正在等待 DSH 返回。',
+  'global.slow.note': '如果刚从大会话返回，DSH 可能正在处理会话数据；结果返回后会自动更新，无需重复搜索。',
   'global.empty': '没有匹配的内容',
   'global.emptyBody': '换个关键词',
   'global.error': '检索失败',
@@ -406,6 +410,8 @@ let lastAction = ''
 let lastOptionsBody = null
 let searchCoverageOverride = null
 let searchDelayMs = 0
+let holdNextSearch = false
+let releaseHeldSearch = null
 let clearRecentCalls = 0
 let clearRecentDelayMs = 0
 const defaultCoverage = {
@@ -427,6 +433,12 @@ globalThis.fetch = async (url, init) => {
     const wait = searchDelayMs
     searchDelayMs = 0
     await new Promise((resolve) => setTimeout(resolve, wait))
+  }
+  if (body.action === 'search' && holdNextSearch) {
+    holdNextSearch = false
+    await new Promise((resolve) => {
+      releaseHeldSearch = resolve
+    })
   }
   if (body.action === 'save-options') lastOptionsBody = body
   if (body.action === 'clear-recent') {
@@ -1570,6 +1582,90 @@ if (compInput === null) {
     JSON.stringify(lastSearchBody),
   )
 }
+
+/* B050 TEMP UX: a visible search that is still waiting explains itself after the normal fast path.
+   A previous result must remain clearly labelled as old, and the notice must clear when the real
+   response arrives. This tests presentation only; the DSH Host stall itself is not simulated. */
+let slowTree = renderComponent('page-slow', page.Component, pageProps)
+slowTree = await settle('page-slow', page.Component, pageProps)
+let slowInput = findNode(slowTree, 'dsh-cg-input')
+check('slow wait test can access the global input', slowInput !== null)
+if (slowInput !== null) slowInput.props.onChange({ target: { value: '' } })
+slowTree = await settle('page-slow', page.Component, pageProps)
+holdNextSearch = true
+slowInput = findNode(slowTree, 'dsh-cg-input')
+if (slowInput !== null) slowInput.props.onChange({ target: { value: '等待中的搜索' } })
+renderComponent('page-slow', page.Component, pageProps)
+await new Promise((resolve) => setTimeout(resolve, 1600))
+const fastEnoughTree = renderComponent('page-slow', page.Component, pageProps)
+check(
+  'a search waiting less than the slow threshold has no long-wait notice',
+  findAllInClass(fastEnoughTree, 'dsh-cg-slow').length === 0,
+  String(findAllInClass(fastEnoughTree, 'dsh-cg-slow').length),
+)
+await new Promise((resolve) => setTimeout(resolve, 1500))
+const slowWaitTree = renderComponent('page-slow', page.Component, pageProps)
+const slowWaitText = flatten(slowWaitTree).join('|').replace(/\|/g, '')
+const slowWaitView = findClass(slowWaitTree, 'dsh-cg-slow')
+check(
+  'a visible search pending past the threshold explains that DSH has not answered',
+  slowWaitView !== null &&
+    slowWaitText.includes('搜索仍在等待 DSH 响应') &&
+    slowWaitText.includes('搜索请求已发出，正在等待 DSH 返回。') &&
+    slowWaitText.includes('DSH 可能正在处理会话数据'),
+  slowWaitText.slice(0, 320),
+)
+check(
+  'the slow-wait notice is a polite live status and does not mention an old result when there is none',
+  slowWaitView !== null &&
+    slowWaitView.props.role === 'status' &&
+    slowWaitView.props['aria-live'] === 'polite' &&
+    !slowWaitText.includes('下方仍是上一次搜索的结果'),
+  slowWaitView === null ? 'no notice' : JSON.stringify(slowWaitView.props),
+)
+check('the slow-wait test actually holds the in-flight search', releaseHeldSearch !== null)
+if (releaseHeldSearch !== null) {
+  const release = releaseHeldSearch
+  releaseHeldSearch = null
+  release()
+}
+slowTree = await settle('page-slow', page.Component, pageProps)
+check(
+  'the slow-wait notice clears when the real result arrives',
+  findAllInClass(slowTree, 'dsh-cg-slow').length === 0 && findNode(slowTree, 'dsh-cg-tree') !== null,
+  flatten(slowTree).join('|').slice(0, 240),
+)
+
+holdNextSearch = true
+slowInput = findNode(slowTree, 'dsh-cg-input')
+if (slowInput !== null) slowInput.props.onChange({ target: { value: '新的搜索' } })
+renderComponent('page-slow', page.Component, pageProps)
+await new Promise((resolve) => setTimeout(resolve, 3100))
+const staleWaitTree = renderComponent('page-slow', page.Component, pageProps)
+const staleWaitText = flatten(staleWaitTree).join('|').replace(/\|/g, '')
+check(
+  'slow-wait notice labels results on screen as the previous search, not the current one',
+  findAllInClass(staleWaitTree, 'dsh-cg-slow').length === 1 &&
+    staleWaitText.includes('下方仍是上一次搜索的结果，不是本次搜索的结果。') &&
+    staleWaitText.includes('结果返回后会自动更新，无需重复搜索'),
+  staleWaitText.slice(0, 360),
+)
+check(
+  'the stale-result case is waiting on the new query, not replaying the old one',
+  lastSearchBody !== null && lastSearchBody.query === '新的搜索',
+  JSON.stringify(lastSearchBody),
+)
+if (releaseHeldSearch !== null) {
+  const release = releaseHeldSearch
+  releaseHeldSearch = null
+  release()
+}
+slowTree = await settle('page-slow', page.Component, pageProps)
+check(
+  'the stale-result warning clears once the new result replaces the old tree',
+  findAllInClass(slowTree, 'dsh-cg-slow').length === 0 && findNode(slowTree, 'dsh-cg-tree') !== null,
+  flatten(slowTree).join('|').slice(0, 240),
+)
 
 // #endregion
 
