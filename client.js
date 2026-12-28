@@ -1232,7 +1232,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
     }
 
     /** Keep the intent (`relative` days / `all` / `custom` dates); recompute relative windows. */
-    function normalizeFilters(input) {
+    function normalizeFilters(input, options) {
       if (input === null || input === undefined || typeof input !== 'object') return defaultFilters()
       const rawDays = typeof input.days === 'number' ? input.days : Number(input.days)
       const days = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(Math.floor(rawDays), 365) : 14
@@ -1240,7 +1240,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       const turns = Number.isFinite(rawTurns) && rawTurns > 0 ? Math.min(Math.floor(rawTurns), 5000) : 0
       let since = typeof input.since === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.since) ? input.since : ''
       let until = typeof input.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.until) ? input.until : ''
-      if (since !== '' && until !== '' && since > until) {
+      /* Native date inputs emit intermediate values while a segment is being typed.
+         Keep their order live, and only swap an inverted range on commit (blur / Enter). */
+      const keepDateOrder = options !== null && options !== undefined && options.keepDateOrder === true
+      if (!keepDateOrder && since !== '' && until !== '' && since > until) {
         const swap = since
         since = until
         until = swap
@@ -3769,6 +3772,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       )
       const expired = custom && value.until !== '' && value.until < today
       const behind = expired ? Math.max(1, Math.round((dayStart(today) - dayStart(value.until)) / 86_400_000)) : 0
+      /* Validate a hand-typed date range only when the input is committed, not while a
+         month/day/year segment is still receiving keystrokes. */
+      const commitDateOrder = (field, event) => {
+        const since = field === 'since' ? event.target.value : value.since
+        const until = field === 'until' ? event.target.value : value.until
+        if (since === '' || until === '' || since <= until) return
+        onChange({ ...value, mode: 'custom', since: until, until: since, rolling: false, savedOn: '' })
+      }
       return h(
         'div',
         { className: 'dsh-filter-body' },
@@ -3782,7 +3793,12 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                 className: fieldClass(value.since !== defaults.since),
                 value: value.since,
                 'aria-label': t('filters.since'),
-                onChange: (event) => onChange({ ...value, mode: 'custom', since: event.target.value, rolling: false, savedOn: '' }),
+                onChange: (event) =>
+                  onChange({ ...value, mode: 'custom', since: event.target.value, rolling: false, savedOn: '' }, { keepDateOrder: true }),
+                onBlur: (event) => commitDateOrder('since', event),
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter') commitDateOrder('since', event)
+                },
               }),
               h('span', { className: 'dsh-filter-dash', 'aria-hidden': 'true' }, '~'),
               h('input', {
@@ -3790,7 +3806,12 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                 className: fieldClass(true),
                 value: value.until,
                 'aria-label': t('filters.until'),
-                onChange: (event) => onChange({ ...value, mode: 'custom', until: event.target.value, rolling: false, savedOn: '' }),
+                onChange: (event) =>
+                  onChange({ ...value, mode: 'custom', until: event.target.value, rolling: false, savedOn: '' }, { keepDateOrder: true }),
+                onBlur: (event) => commitDateOrder('until', event),
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter') commitDateOrder('until', event)
+                },
               }),
               h(
                 'label',
@@ -4282,8 +4303,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       }, [])
 
       const filterSaveTimer = useRef(null)
-      const applyFilters = useCallback((next) => {
-        const normalized = normalizeFilters(next)
+      const applyFilters = useCallback((next, options) => {
+        const normalized = normalizeFilters(next, options)
         setFilters((current) => (sameFilters(current, normalized) ? current : normalized))
         if (filterSaveTimer.current !== null) clearTimeout(filterSaveTimer.current)
         filterSaveTimer.current = setTimeout(() => {
@@ -5110,8 +5131,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
 
       /* The window is a preference: debounce the write so typing a date or a count is cheap. */
       const filterSaveTimer = useRef(null)
-      const applyFilters = useCallback((next) => {
-        const normalized = normalizeFilters(next)
+      const applyFilters = useCallback((next, options) => {
+        const normalized = normalizeFilters(next, options)
         setFilters((current) => (sameFilters(current, normalized) ? current : normalized))
         if (filterSaveTimer.current !== null) clearTimeout(filterSaveTimer.current)
         filterSaveTimer.current = setTimeout(() => {

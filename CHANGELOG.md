@@ -1,5 +1,13 @@
 # 更新记录
 
+## 1.4.2
+
+- **自定义日期输入不会在输入过程中改写日期**：在自定义日期中逐段输入结束日期的年、月、日时，中间值不再立即触发“开始日期晚于结束日期就交换”的校验；只有离开输入框或按回车提交后才校验，必要时交换开始与结束日期。连续输入月份（如 11）时，开始日期不会再被提前改成别的日期。
+
+**English**
+
+- **Custom date entry no longer rewrites dates while typing**: while editing the year, month or day segments of the end date, intermediate values no longer trigger the start-after-end swap. Validation and any swap now happen only after the field is committed (blur or Enter), so typing a two-digit month such as 11 keeps both dates intact.
+
 ## 1.4.1
 
 本版包含设置页输入框聚焦样式修复，并完整保留 **1.4.0 的功能更新**。从 1.3.3 直接升级的用户会一并获得下面「1.4.0 的更新」的全部内容；已经使用 1.4.0 的用户只需看下面的 1.4.1 修正。

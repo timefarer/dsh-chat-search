@@ -1469,6 +1469,64 @@ const changedReset = findNode(changedFilterTree, 'dsh-filter-reset')
 check('reset becomes clickable after a change', changedReset !== null && changedReset.props.disabled === false, changedReset === null ? 'no reset' : String(changedReset.props.disabled))
 check('a changed window carries no 已自定义 label', !flatten(changedFilterTree).join('|').includes('已自定义'), flatten(changedFilterTree).join('|').slice(0, 220))
 
+/* Typing a segmented date emits partial values; never swap start/end until the field is committed. */
+const dateOrderName = 'panel-date-order'
+let dateOrderTree = await settle(dateOrderName, bodyRegistration.Component, panelProps)
+const orderCustomChip = chipByText(dateOrderTree, '自定义')
+if (orderCustomChip !== null) orderCustomChip.props.onClick()
+dateOrderTree = await settle(dateOrderName, bodyRegistration.Component, panelProps)
+const orderDateInputs = () => findAllInClass(dateOrderTree, 'dsh-filter-input').filter((node) => node.props.type === 'date')
+let orderFields = orderDateInputs()
+check('date-order regression has both date inputs', orderFields.length === 2, String(orderFields.length))
+if (orderFields.length === 2) {
+  orderFields[0].props.onChange({ target: { value: '2026-11-09' } })
+  dateOrderTree = await settle(dateOrderName, bodyRegistration.Component, panelProps)
+  orderFields = orderDateInputs()
+  orderFields[1].props.onChange({ target: { value: '2026-01-28' } })
+  dateOrderTree = await settle(dateOrderName, bodyRegistration.Component, panelProps)
+  orderFields = orderDateInputs()
+  check(
+    'a partial end-date month does not rewrite the start date',
+    orderFields[0].props.value === '2026-11-09' && orderFields[1].props.value === '2026-01-28',
+    `${orderFields[0].props.value} / ${orderFields[1].props.value}`,
+  )
+  orderFields[1].props.onChange({ target: { value: '2026-11-28' } })
+  dateOrderTree = await settle(dateOrderName, bodyRegistration.Component, panelProps)
+  orderFields = orderDateInputs()
+  check(
+    'typing the second month digit keeps both dates intact',
+    orderFields[0].props.value === '2026-11-09' && orderFields[1].props.value === '2026-11-28',
+    `${orderFields[0].props.value} / ${orderFields[1].props.value}`,
+  )
+  orderFields[1].props.onChange({ target: { value: '2026-01-28' } })
+  dateOrderTree = await settle(dateOrderName, bodyRegistration.Component, panelProps)
+  orderFields = orderDateInputs()
+  check(
+    'an inverted draft range is left alone while typing',
+    orderFields[0].props.value === '2026-11-09' && orderFields[1].props.value === '2026-01-28',
+    `${orderFields[0].props.value} / ${orderFields[1].props.value}`,
+  )
+  orderFields[1].props.onBlur({ target: { value: '2026-01-28' } })
+  dateOrderTree = await settle(dateOrderName, bodyRegistration.Component, panelProps)
+  orderFields = orderDateInputs()
+  check(
+    'blurring an inverted range corrects start and end together',
+    orderFields[0].props.value === '2026-01-28' && orderFields[1].props.value === '2026-11-09',
+    `${orderFields[0].props.value} / ${orderFields[1].props.value}`,
+  )
+  orderFields[0].props.onChange({ target: { value: '2026-12-01' } })
+  dateOrderTree = await settle(dateOrderName, bodyRegistration.Component, panelProps)
+  orderFields = orderDateInputs()
+  orderFields[0].props.onKeyDown({ key: 'Enter', target: { value: '2026-12-01' } })
+  dateOrderTree = await settle(dateOrderName, bodyRegistration.Component, panelProps)
+  orderFields = orderDateInputs()
+  check(
+    'Enter also commits and corrects an inverted date range',
+    orderFields[0].props.value === '2026-11-09' && orderFields[1].props.value === '2026-12-01',
+    `${orderFields[0].props.value} / ${orderFields[1].props.value}`,
+  )
+}
+
 const pageFilterBar = findNode(pageTree, 'dsh-filters')
 check('the page shows the filter bar', pageFilterBar !== null, flatten(pageTree).join('|').slice(0, 300))
 check(
