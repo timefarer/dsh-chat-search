@@ -6,11 +6,11 @@
 [简体中文](README.md) | English
 
 **Search for DeepSeek Harness (`dsh`)**: find your conversation history across every session or just the
-open one. Paragraph text, questions and file names all match; click a result to open the session and land
+open one. Questions, paragraphs and file names all match; click a result to open the session and land
 on the highlighted words. Results expand as session → question → paragraph.
 
-The default window is the last 14 days and the latest 30 turns of each session. Both can be changed on
-the plugin page or set to unlimited.
+The default window is the last 14 days and the latest 30 turns of each session. Both can be changed
+under Plugins → Session search → Settings, or set to unlimited.
 
 > Status: 1.4.0, verified on DSH 0.4.0-rc.1; targets DSH `>=0.2.0-rc.1 <0.5.0-0`. Best effort — the plugin uses a
 > few undocumented DOM anchors and client services, so a future DSH release may break it; fixes follow quickly.
@@ -28,13 +28,14 @@ conversation search.
 
 ## Screenshots
 
-**Global search — every session at once.** Type a keyword; results group by session → question →
-paragraph with the matched words highlighted.
+**Global search — every session at once.** Choose one of five search scopes and narrow by date range
+and turns per session; results group by session → question → paragraph with the matched words highlighted.
 
 ![Global search example: searching for “refund flow” with results grouped by session, question and paragraph](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/preview-global.en.svg)
 
 **In-conversation search — just the open chat.** The sidebar groups hits by turn and labels each result
-with its role (you or reply), paragraph position, and hit count.
+with its role (question or reply), paragraph position and hit count; you can also restrict it to
+questions or paragraphs.
 
 ![Conversation search example: matches in the open conversation](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/preview-panel.en.svg)
 
@@ -90,7 +91,7 @@ dsh plugin add link:<path-to-this-directory>
 
 ## Plugin settings
 
-Open `Plugins → Session search`:
+Open `Plugins → Session search → Settings` (the Overview tab holds the two entry-point examples and notes):
 
 | Setting | Default | Effect |
 |---|---|---|
@@ -106,8 +107,8 @@ conflicts are reported and keys can be rebound.
 
 **Why subagents are off by default**: subagent logs can far outnumber top-level conversations. They
 consume the 400-session / 8-million-character index budget, push older top-level sessions out, and
-flood results with non-target conversations. Turn on “Include subagent sessions” on the plugin page
-when you need to search subagent transcripts.
+flood results with non-target conversations. Turn on “Include subagent sessions” in
+`Plugins → Session search → Settings` when you need to search subagent transcripts.
 
 Background refreshes are silent: they never show “Building the index…” or interrupt the current page.
 Only a cold start (no cache) and the manual “Refresh index” button show progress.

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Session search",
-    "description": "Search your conversation history — every session at once or just the open one. Paragraphs and file names both match; click a result to open the session and land on the highlighted text. Filter by date range and turns per session. Use the magnifier in the conversation header or Ctrl/Cmd+Alt+K for the panel, and Global search in the left rail or Ctrl/Cmd+Alt+Q for every session.",
+    "description": "Search your conversation history in every session or just the open one. Questions, paragraphs and file names all match; click a result to open the session and highlight the hit, and filter by scope, date range and turns per session. Use Global search in the left rail or Ctrl/Cmd+Alt+Q for every session; the magnifier in the conversation header or Ctrl/Cmd+Alt+K opens search for the open conversation.",
     "detail": "docs/DETAIL.md"
   }
 }
