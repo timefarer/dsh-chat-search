@@ -288,6 +288,9 @@ const zh = {
   'global.jumpFailed': '尚未加载',
   'global.resultCount': '{count} 处命中',
   'global.question.jump': '跳到该问题',
+  'global.archived.badge': '已归档',
+  'global.archived.hint': '已归档会话不能打开；结果仅供查看',
+  'global.archived.notice': '已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。',
   'open': '打开',
   'expandAll': '全部展开',
   'collapseAll': '全部收起',
@@ -309,11 +312,14 @@ const zh = {
   'global.timeout': '搜索超时，请重试',
   'global.jumping': '正在打开会话并定位…',
   'global.coverage.excluded': '已排除 {count} 个子代理会话（可在插件设置中开启「包含子代理会话」）',
+  'global.coverage.excludedArchived': '已排除 {count} 个已归档会话（可在插件设置中开启「包含已归档会话」）',
   'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与搜索',
   'global.coverage.incompleteChars': '字符数达到上限：已索引 {indexed} / {eligible} 个会话，约覆盖 {used} / {budget} 字符',
   'global.coverage.incompleteOther': '语料未完全覆盖：已索引 {indexed} / {eligible} 个会话',
   'config.includeSubagents': '包含子代理会话',
   'config.includeSubagentsHint': '默认关闭；开启后子代理会话会进入全局索引与结果',
+  'config.includeArchived': '包含已归档会话',
+  'config.includeArchivedHint': '默认开启；开启后已归档会话仍可被搜索，但结果只能查看、不能打开或跳转；关闭后不进入全局索引与结果',
   'global.firstIndex': '首次搜索需要建立索引',
 }
 const t = (key, params) => {
@@ -415,6 +421,7 @@ const defaultCoverage = {
   indexedSessions: 3,
   eligibleSessions: 3,
   excludedSubagents: 2,
+  excludedArchived: 0,
   sessionLimit: 400,
   charsUsed: 1000,
   charBudget: 8000000,
@@ -468,6 +475,7 @@ globalThis.fetch = async (url, init) => {
         title: '侧边栏宽度调整',
         cwd: 'C:/work/demo',
         createdAt: 1000,
+        archived: query.includes('归档'),
         matched: true,
         questionTotal: 2,
         paragraphTotal: 2,
@@ -774,8 +782,15 @@ if (configEntry !== undefined) {
   let configTree = await settle('config-card', wrapper.type, wrapper.props)
   const subagentSwitch = () =>
     findAllInClass(configTree, 'dsh-cfg-switch').find((node) => node.props['aria-label'] === '包含子代理会话')
+  const archivedSwitch = () =>
+    findAllInClass(configTree, 'dsh-cfg-switch').find((node) => node.props['aria-label'] === '包含已归档会话')
   check('the settings card has the subagent switch', subagentSwitch() !== undefined)
   check('the subagent switch is off by default', subagentSwitch() && subagentSwitch().props['aria-checked'] === false)
+  check('the settings card has the archived-session switch', archivedSwitch() !== undefined)
+  check(
+    'the archived-session switch is on by default',
+    archivedSwitch() !== undefined && archivedSwitch().props['aria-checked'] === true,
+  )
   if (subagentSwitch()) {
     subagentSwitch().props.onClick()
     configTree = await settle('config-card', wrapper.type, wrapper.props)
@@ -787,7 +802,8 @@ if (configEntry !== undefined) {
       'saving the settings card sends includeSubagents',
       lastOptionsBody !== null &&
         lastOptionsBody.options !== undefined &&
-        lastOptionsBody.options.includeSubagents === true,
+        lastOptionsBody.options.includeSubagents === true &&
+        lastOptionsBody.options.includeArchived === true,
       JSON.stringify(lastOptionsBody),
     )
   }
@@ -1059,6 +1075,7 @@ searchCoverageOverride = {
   eligibleSessions: 405,
   indexedSessions: 400,
   excludedSubagents: 2,
+  excludedArchived: 3,
   sessionLimitHit: true,
   incomplete: true,
 }
@@ -1072,7 +1089,48 @@ check(
   cappedText.slice(-500),
 )
 check('the incomplete coverage uses the warning style', findAllInClass(cappedTree, 'dsh-cg-coverage--warn').length === 1)
+check(
+  'the coverage notice also names excluded archived sessions',
+  cappedText.includes('已排除 3 个已归档会话（可在插件设置中开启「包含已归档会话」）'),
+  cappedText.slice(-500),
+)
 searchCoverageOverride = null
+
+/* Archived sessions stay searchable, but every result is read-only and says why. */
+const archivedName = 'page-archived'
+let archivedTree = await settle(archivedName, page.Component, pageProps)
+const archivedInput = findNode(archivedTree, 'dsh-cg-input')
+if (archivedInput !== null) archivedInput.props.onChange({ target: { value: '侧边栏 归档' } })
+archivedTree = await settle(archivedName, page.Component, pageProps)
+const archivedText = flatten(archivedTree).join('|')
+check(
+  'an archived session result carries the archived badge',
+  findNode(archivedTree, 'dsh-cg-archived-badge') !== null && archivedText.includes('已归档'),
+  archivedText.slice(0, 400),
+)
+check(
+  'an archived result explains why it cannot be opened',
+  archivedText.includes('已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。'),
+  archivedText.slice(0, 600),
+)
+check('archived results have no session open button', findNode(archivedTree, 'dsh-cg-open') === null)
+check('archived questions have no jump button', findNode(archivedTree, 'dsh-cg-jump-btn') === null)
+check('archived paragraphs have no jump icons', findAllInClass(archivedTree, 'dsh-cg-go').length === 0)
+const archivedRows = findAllInClass(archivedTree, 'dsh-cg-para--readonly')
+check(
+  'archived paragraphs render as read-only rows',
+  archivedRows.length === 2 && archivedRows.every((row) => typeof row.props.onClick !== 'function'),
+  JSON.stringify(archivedRows.map((row) => typeof row.props.onClick)),
+)
+const archivedSnippet = findNode(archivedTree, 'dsh-cg-snippet')
+const archivedMark = archivedSnippet === null ? null : findTag(archivedSnippet, 'mark')
+check(
+  'archived snippet hits are not clickable',
+  archivedSnippet !== null && archivedMark !== null && typeof archivedMark.props.onClick !== 'function',
+)
+const archivedRestoreInput = findNode(archivedTree, 'dsh-cg-input')
+if (archivedRestoreInput !== null) archivedRestoreInput.props.onChange({ target: { value: '侧边栏' } })
+await settle(archivedName, page.Component, pageProps)
 
 // #endregion
 

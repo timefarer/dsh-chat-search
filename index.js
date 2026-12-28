@@ -62,6 +62,9 @@ const DEFAULT_OPTIONS = Object.freeze({
   /* Subagent sessions often outnumber the sessions a reader owns; excluding them by default
      keeps the bounded corpus on top-level conversations. The plugin-page switch opts back in. */
   includeSubagents: false,
+  /* Archived sessions stay searchable by default, but DSH cannot open them. The client renders
+     their results read-only; the plugin-page switch can leave them out of the corpus instead. */
+  includeArchived: true,
 })
 
 function readOptionValue(value) {
@@ -85,6 +88,7 @@ function resolveOptions(config) {
     diskCache: bool(source.diskCache, DEFAULT_OPTIONS.diskCache),
     chatCtrlF: bool(source.chatCtrlF, DEFAULT_OPTIONS.chatCtrlF),
     includeSubagents: bool(source.includeSubagents, DEFAULT_OPTIONS.includeSubagents),
+    includeArchived: bool(source.includeArchived, DEFAULT_OPTIONS.includeArchived),
   }
 }
 
@@ -103,6 +107,28 @@ function isSubagentHeader(header) {
     typeof header.delegationDepth === 'number' &&
     header.delegationDepth > 0
   )
+}
+
+/**
+ * The workspace registry's registry-global archive set. Older DSH hosts have no such
+ * service (or it cannot be read yet), so callers treat archived Sessions as ordinary
+ * results until it becomes available.
+ */
+function archivedSessionIds(ctx) {
+  const registry = ctx.get('workspaceRegistry')
+  if (registry === undefined || registry === null) return null
+  try {
+    const ids = registry.archivedSessionIds
+    if (!Array.isArray(ids)) return null
+    return ids.filter((id) => typeof id === 'string')
+  } catch {
+    return null
+  }
+}
+
+/** Stable cache component for the archive set; "unknown" is distinct from "none". */
+function archivedKey(ids) {
+  return ids === null ? 'unknown' : ids.join('\u0000')
 }
 /** Anchor budget: enough text to identify the message in the client's loaded window. */
 const ANCHOR_CHARS = 80
@@ -299,7 +325,11 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
        page the Host's UI history (whose changes.summary route can be unavailable). */
     const onlySession = typeof payload.sessionId === 'string' && payload.sessionId !== '' ? payload.sessionId : ''
     const refreshCorpus = payload.refresh === true
-    const stableKey = `${query}\u0000${scope}\u0000${active.since}\u0000${active.until}\u0000${active.turns}\u0000${paragraphCap}\u0000${onlySession}`
+    const archiveIds = archivedSessionIds(ctx)
+    const archiveSet = archiveIds === null ? null : new Set(archiveIds)
+    const includeArchived = settings.includeArchived !== false
+    const archiveKey = `${includeArchived ? 'include' : 'exclude'}:${archivedKey(archiveIds)}`
+    const stableKey = `${query}\u0000${scope}\u0000${active.since}\u0000${active.until}\u0000${active.turns}\u0000${paragraphCap}\u0000${onlySession}\u0000${archiveKey}`
     if (!refreshCorpus) {
       let staleEntry = null
       for (const candidate of responseCache.values()) {
@@ -360,11 +390,11 @@ async function handleRequest(ctx, index, recent, filters, responseCache, setting
       corpus = await index.ensure(refreshCorpus)
     }
     /* An identical search inside the TTL reuses the folded result; the index version keys it. */
-    const cacheKey = `${index.buildId()}|${query}|${scope}|${active.since}|${active.until}|${active.turns}|${paragraphCap}|${onlySession}`
+    const cacheKey = `${index.buildId()}|${query}|${scope}|${active.since}|${active.until}|${active.turns}|${paragraphCap}|${onlySession}|${archiveKey}`
     const cached = responseCache.get(cacheKey)
     const fresh = cached === undefined || Date.now() - cached.at >= RESPONSE_TTL_MS
     if (fresh) {
-      const computed = searchCorpus(corpus, query, scope, started, active, paragraphCap, onlySession)
+      const computed = searchCorpus(corpus, query, scope, started, active, paragraphCap, onlySession, archiveSet, includeArchived)
       responseCache.set(cacheKey, { at: Date.now(), value: computed, stableKey })
       if (responseCache.size > MAX_RESPONSE_CACHE) {
         const oldest = responseCache.keys().next().value
@@ -899,6 +929,8 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
   let builtAt = 0
   let buildMs = 0
   let building = null
+  /* Archive set the current corpus was built against; only needed while archived results are excluded. */
+  let builtArchiveKey = null
   /* Fingerprint from the previous maintainer check; used to tell "still streaming" from
      "the event count has settled" without rebuilding a large live Session every 15 seconds. */
   let lastLiveFingerprint = null
@@ -921,6 +953,7 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     indexedSessions: 0,
     eligibleSessions: 0,
     excludedSubagents: 0,
+    excludedArchived: 0,
     sessionLimit: MAX_SESSIONS,
     charsUsed: 0,
     charBudget: MAX_TOTAL_CHARS,
@@ -954,10 +987,19 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     }
     cachedRecords = records
     const includeSubagents = settings.includeSubagents === true
-    const eligibleRecords = includeSubagents
+    const includeArchived = settings.includeArchived !== false
+    const archiveIds = archivedSessionIds(ctx)
+    const archiveSet = archiveIds === null ? null : new Set(archiveIds)
+    let eligibleRecords = includeSubagents
       ? records
       : records.filter((record) => !isSubagentHeader(record.header))
     const excludedSubagents = records.length - eligibleRecords.length
+    let excludedArchived = 0
+    if (!includeArchived && archiveSet !== null) {
+      const beforeArchiveFilter = eligibleRecords.length
+      eligibleRecords = eligibleRecords.filter((record) => !archiveSet.has(record.header.id))
+      excludedArchived = beforeArchiveFilter - eligibleRecords.length
+    }
     /* Background refreshes must be invisible: they keep the surface counters current but never
        turn on the "building" progress the page polls for. */
     if (quiet !== true) progress = { active: true, done: 0, total: Math.min(eligibleRecords.length, MAX_SESSIONS) }
@@ -1099,6 +1141,7 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
       indexedSessions: next.size,
       eligibleSessions,
       excludedSubagents,
+      excludedArchived,
       sessionLimit: MAX_SESSIONS,
       charsUsed,
       charBudget: MAX_TOTAL_CHARS,
@@ -1111,6 +1154,7 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
     cache.clear()
     for (const [id, entry] of next) cache.set(id, entry)
     builtAt = Date.now()
+    builtArchiveKey = archivedKey(archiveIds)
     buildMs = builtAt - buildStarted
     buildId = persistentCache ? (await readBuildId()) + 1 : buildId + 1
     if (persistentCache) {
@@ -1122,6 +1166,7 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
         disk: diskSignatures.size,
         root: SESSIONS_ROOT,
         excludedSubagents: coverage.excludedSubagents,
+        excludedArchived: coverage.excludedArchived,
         eligible: coverage.eligibleSessions,
         incomplete: coverage.incomplete,
         buildMs,
@@ -1137,9 +1182,14 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
       if (building !== null) return building
       const now = Date.now()
       const age = now - builtAt
-      if (!force && cache.size > 0) {
+      const includeArchived = settings.includeArchived !== false
+      const archiveChanged =
+        builtAt > 0 &&
+        !includeArchived &&
+        builtArchiveKey !== archivedKey(archivedSessionIds(ctx))
+      if (!force && cache.size > 0 && !archiveChanged) {
         if (age < INDEX_MIN_AGE_MS) return cache
-        const live = liveChanged(ctx, cache, settings.includeSubagents === true)
+        const live = liveChanged(ctx, cache, settings.includeSubagents === true, includeArchived)
         if (live === null) {
           if (age < INDEX_TTL_MS) return cache
         } else if (!live.missing) {
@@ -1159,7 +1209,7 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
       }
       building = rebuild(force, quiet).finally(() => {
         building = null
-        const live = liveChanged(ctx, cache, settings.includeSubagents === true)
+        const live = liveChanged(ctx, cache, settings.includeSubagents === true, includeArchived)
         lastLiveFingerprint = live === null ? null : live.fingerprint
       })
       return building
@@ -1181,15 +1231,18 @@ export function createIndex(ctx, settings = DEFAULT_OPTIONS) {
  * Whether a live Session grew since the cached parse (`moved`), or a new live Session is not
  * in the corpus yet (`missing`). Streaming changes are intentionally deferred by `ensure()`.
  */
-function liveChanged(ctx, cache, includeSubagents) {
+function liveChanged(ctx, cache, includeSubagents, includeArchived = true) {
   const sessions = ctx.get('sessions')
   if (sessions === undefined || typeof sessions.list !== 'function') return null
+  const archived = includeArchived === false ? new Set(archivedSessionIds(ctx) || []) : null
   let moved = false
   let missing = false
   const parts = []
   for (const session of sessions.list()) {
     /* Excluded subagents are never in the cache; counting them as "moved" would rebuild forever. */
     if (includeSubagents !== true && isSubagentHeader(session.header)) continue
+    /* Same for excluded archived Sessions: they must not keep the maintainer rebuilding. */
+    if (archived !== null && archived.has(session.id)) continue
     const entry = cache.get(session.id)
     if (entry === undefined) missing = true
     /* `seq` is the log length without materialising the event array; this check runs every 15s. */
@@ -1631,7 +1684,7 @@ function emptyResult(query, scope, started) {
  * Every returned Session keeps only the questions and paragraphs that matched (plus the
  * containers needed to place them), each flagged with which layer actually hit the keywords.
  */
-function searchCorpus(corpus, query, scope, started, filters, paragraphCap, onlySession) {
+function searchCorpus(corpus, query, scope, started, filters, paragraphCap, onlySession, archivedSet = null, includeArchived = true) {
   const cap = typeof paragraphCap === 'number' && Number.isFinite(paragraphCap) ? Math.min(50, Math.max(1, Math.floor(paragraphCap))) : MAX_RESULT_PARAGRAPHS
   const matchStarted = Date.now()
   const words = normalizeWords(query)
@@ -1647,6 +1700,8 @@ function searchCorpus(corpus, query, scope, started, filters, paragraphCap, only
   if (words.length > 0) {
     for (const entry of corpus.values()) {
       if (onlySession !== '' && entry.id !== onlySession) continue
+      const entryArchived = archivedSet !== null && archivedSet.has(entry.id)
+      if (entryArchived && includeArchived === false) continue
       const sessionMatched = spec.session && containsAll(entry.title, words)
       const questions = []
       /* Only the last N Turns of each Session are candidates; the date window narrows further.
@@ -1751,6 +1806,7 @@ function searchCorpus(corpus, query, scope, started, filters, paragraphCap, only
         displayTitle: entry.displayTitle === '' ? entry.title : entry.displayTitle,
         cwd: entry.cwd,
         createdAt: entry.createdAt,
+        archived: entryArchived,
         matched: sessionMatched,
         questionTotal: entry.questions.length,
         paragraphTotal: entry.questions.reduce((sum, question) => sum + question.paragraphs.length, 0),

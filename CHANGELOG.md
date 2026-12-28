@@ -3,10 +3,12 @@
 ## 1.4.2
 
 - **自定义日期输入不会在输入过程中改写日期**：在自定义日期中逐段输入结束日期的年、月、日时，中间值不再立即触发“开始日期晚于结束日期就交换”的校验；只有离开输入框或按回车提交后才校验，必要时交换开始与结束日期。连续输入月份（如 11）时，开始日期不会再被提前改成别的日期。
+- **已归档会话的检索与只读结果**：新增「包含已归档会话」设置并默认开启。已归档会话仍可被全局搜索命中，但结果会标注「已归档」并说明无法打开；会话打开、问题跳转和段落跳转入口全部移除，结果仅供查看。关闭该设置后，已归档会话不进入全局索引与结果，并显示被排除的数量。
 
 **English**
 
 - **Custom date entry no longer rewrites dates while typing**: while editing the year, month or day segments of the end date, intermediate values no longer trigger the start-after-end swap. Validation and any swap now happen only after the field is committed (blur or Enter), so typing a two-digit month such as 11 keeps both dates intact.
+- **Archived sessions are searchable but read-only**: an “Include archived sessions” setting is on by default. Archived sessions still appear in global search, but each result is marked “Archived” and explains that it cannot be opened; session open and all question or paragraph jump actions are removed, leaving the results read-only. Turning the setting off keeps archived sessions out of the global index and results and reports how many were excluded.
 
 ## 1.4.1
 

@@ -157,6 +157,8 @@ const logs = [
   ),
 ]
 
+/* s3 is archived in the workspace registry throughout the main fixture. */
+const archivedSessionIds = ['s3']
 const registered = []
 const ctx = {
   effect(fn) {
@@ -177,6 +179,13 @@ const ctx = {
       }
     }
     if (name === 'sessions') return { get: () => undefined, list: () => [] }
+    if (name === 'workspaceRegistry') {
+      return {
+        get archivedSessionIds() {
+          return archivedSessionIds
+        },
+      }
+    }
     return undefined
   },
   webServer: {
@@ -232,7 +241,8 @@ check(
     optionReply.body.value.options.backgroundIndex === true &&
     optionReply.body.value.options.diskCache === true &&
     optionReply.body.value.options.chatCtrlF === true &&
-    optionReply.body.value.options.includeSubagents === false,
+    optionReply.body.value.options.includeSubagents === false &&
+    optionReply.body.value.options.includeArchived === true,
   JSON.stringify(optionReply.body),
 )
 
@@ -270,6 +280,7 @@ check(
     defaultCoverage.eligibleSessions === 7 &&
     defaultCoverage.indexedSessions === 7 &&
     defaultCoverage.excludedSubagents === 1 &&
+    defaultCoverage.excludedArchived === 0 &&
     defaultCoverage.incomplete === false,
   JSON.stringify(defaultCoverage),
 )
@@ -371,6 +382,31 @@ check(
   'untitled session falls back to its first question',
   untitledSession !== undefined && String(untitledSession.displayTitle).startsWith('帮我写一个排序函数'),
   JSON.stringify(untitledSession && untitledSession.displayTitle),
+)
+check(
+  'an archived session is returned with its archived marker',
+  untitledSession !== undefined && untitledSession.archived === true,
+  JSON.stringify(untitledSession && untitledSession.archived),
+)
+check(
+  'a normal session is not marked archived',
+  allValue.sessions[0].archived === false,
+  JSON.stringify(allValue.sessions[0].archived),
+)
+/* Archive state is read per request and part of the response cache key. */
+archivedSessionIds.length = 0
+const unarchived = await post({ action: 'search', query: '排序', scope: 'all' })
+check(
+  'unarchiving updates an existing cached query without a rebuild',
+  unarchived.body.value.sessions.length === 1 && unarchived.body.value.sessions[0].archived === false,
+  JSON.stringify(unarchived.body.value.sessions.map((session) => [session.id, session.archived])),
+)
+archivedSessionIds.push('s3')
+const rearchived = await post({ action: 'search', query: '排序', scope: 'all' })
+check(
+  're-archiving updates the cached query again',
+  rearchived.body.value.sessions.length === 1 && rearchived.body.value.sessions[0].archived === true,
+  JSON.stringify(rearchived.body.value.sessions.map((session) => [session.id, session.archived])),
 )
 
 const refreshed = await post({ action: 'search', query: '侧边栏', scope: 'all', refresh: true })
@@ -559,7 +595,8 @@ check(
     configuredOptions.backgroundIndex === false &&
     configuredOptions.diskCache === false &&
     configuredOptions.chatCtrlF === false &&
-    configuredOptions.includeSubagents === true,
+    configuredOptions.includeSubagents === true &&
+    configuredOptions.includeArchived === true,
   configured,
 )
 const optInSubagent = await postTo(routes2[0], { action: 'search', query: '量子调度', scope: 'all' })
@@ -1031,6 +1068,43 @@ try {
 } finally {
   Date.now = seqRealNow
 }
+
+/* Excluding archived sessions is opt-out, parallel to the subagent switch. */
+const archiveRoutes = []
+apply(
+  {
+    ...ctx,
+    webServer: {
+      register(definition) {
+        archiveRoutes.push(definition)
+        return () => {}
+      },
+    },
+  },
+  { includeArchived: false, includeSubagents: false, backgroundIndex: false, diskCache: false },
+)
+const archivedOff = await postTo(archiveRoutes[0], { action: 'search', query: '排序', scope: 'all' })
+check(
+  'includeArchived:false leaves archived sessions out of the corpus',
+  archivedOff.body.value.sessions.length === 0 &&
+    archivedOff.body.value.stats.coverage.excludedArchived === 1 &&
+    archivedOff.body.value.stats.coverage.excludedSubagents === 1 &&
+    archivedOff.body.value.stats.coverage.eligibleSessions === 6 &&
+    archivedOff.body.value.stats.coverage.indexedSessions === 6,
+  JSON.stringify(archivedOff.body.value.stats),
+)
+const archivedOffOrdinary = await postTo(archiveRoutes[0], { action: 'search', query: '侧边栏', scope: 'all' })
+check(
+  'excluding archived sessions keeps ordinary sessions searchable',
+  archivedOffOrdinary.body.value.sessions.length === 1 && archivedOffOrdinary.body.value.sessions[0].archived === false,
+  JSON.stringify(archivedOffOrdinary.body.value.sessions.map((session) => [session.id, session.archived])),
+)
+const archivedOffOptions = await postTo(archiveRoutes[0], { action: 'options' })
+check(
+  'the archived-session switch is reported as off',
+  archivedOffOptions.body.value.options.includeArchived === false,
+  JSON.stringify(archivedOffOptions.body.value.options),
+)
 
 fs.rmSync(profileDir, { recursive: true, force: true })
 

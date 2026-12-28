@@ -218,6 +218,9 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.jumpFailed': '该段落暂未加载，请打开会话后再定位',
       'global.resultCount': '{count} 处命中',
       'global.question.jump': '跳到该问题',
+      'global.archived.badge': '已归档',
+      'global.archived.hint': '已归档会话不能打开；结果仅供查看',
+      'global.archived.notice': '已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。',
       'open': '打开',
       'expandAll': '全部展开',
       'collapseAll': '全部收起',
@@ -250,6 +253,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.noRecent': '暂无搜索记录',
       'global.timeout': '搜索超时，请重试',
       'global.coverage.excluded': '已排除 {count} 个子代理会话（可在插件设置中开启「包含子代理会话」）',
+      'global.coverage.excludedArchived': '已排除 {count} 个已归档会话（可在插件设置中开启「包含已归档会话」）',
       'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与搜索',
       'global.coverage.incompleteChars': '字符数达到上限：已索引 {indexed} / {eligible} 个会话，约覆盖 {used} / {budget} 字符',
       'global.coverage.incompleteOther': '语料未完全覆盖：已索引 {indexed} / {eligible} 个会话',
@@ -271,6 +275,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'config.chatCtrlFHint': '开启后，Ctrl/Cmd+F 按焦点分工：焦点在代码/纯文本预览内时查找文件内容；在聊天等区域时打开会话搜索。其他插件占用的场景不受此开关控制。',
       'config.includeSubagents': '包含子代理会话',
       'config.includeSubagentsHint': '默认关闭；开启后子代理会话会进入全局索引与结果，可能增加索引量并淹没主会话的结果',
+      'config.includeArchived': '包含已归档会话',
+      'config.includeArchivedHint': '默认开启；开启后已归档会话仍可被搜索，但结果只能查看、不能打开或跳转；关闭后不进入全局索引与结果',
       'config.save': '保存',
       'config.saved': '已保存',
       'config.saving': '正在保存…',
@@ -372,6 +378,9 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.jumpFailed': 'That paragraph is not loaded yet; open the session and try again',
       'global.resultCount': '{count} hits',
       'global.question.jump': 'Jump to this question',
+      'global.archived.badge': 'Archived',
+      'global.archived.hint': 'Archived sessions cannot be opened; these results are read-only',
+      'global.archived.notice': 'Archived sessions cannot be opened, so these results are read-only. Unarchive the session in DSH to jump to it.',
       'open': 'Open',
       'expandAll': 'Expand all',
       'collapseAll': 'Collapse all',
@@ -404,6 +413,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.noRecent': 'No recent searches',
       'global.timeout': 'Search timed out — try again',
       'global.coverage.excluded': 'Excluded {count} subagent sessions (turn on “Include subagent sessions” in the plugin settings if needed)',
+      'global.coverage.excludedArchived': 'Excluded {count} archived sessions (turn on “Include archived sessions” in the plugin settings if needed)',
       'global.coverage.incompleteSessions': 'Session limit reached: indexed {indexed} of {eligible} sessions; older sessions were not searched',
       'global.coverage.incompleteChars': 'Character limit reached: indexed {indexed} of {eligible} sessions, covering about {used} / {budget} characters',
       'global.coverage.incompleteOther': 'Coverage is incomplete: indexed {indexed} of {eligible} sessions',
@@ -425,6 +435,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'config.chatCtrlFHint': 'When on, Ctrl/Cmd+F follows focus: inside a code/plain-text preview it finds in the file; in chat and other areas it opens conversation search. A shortcut already taken by another plugin is not affected by this switch.',
       'config.includeSubagents': 'Include subagent sessions',
       'config.includeSubagentsHint': 'Off by default. When on, subagent sessions are indexed and shown in global search; this adds index work and can crowd out top-level conversations.',
+      'config.includeArchived': 'Include archived sessions',
+      'config.includeArchivedHint': 'On by default. Archived sessions remain searchable, but their results are read-only: they cannot be opened or jumped to. Turn off to leave them out of the global index and results.',
       'config.save': 'Save',
       'config.saved': 'Saved',
       'config.saving': 'Saving…',
@@ -773,6 +785,12 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-jump-mask-note{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary))}',
       '.dsh-cg-page[data-jumping="true"] .dsh-cg-bar,.dsh-cg-page[data-jumping="true"] .dsh-cg-tree,.dsh-cg-page[data-jumping="true"] .dsh-cg-stats-actions{pointer-events:none}',
       '.dsh-csearch-root[data-jumping="true"] .dsh-csearch-head,.dsh-csearch-root[data-jumping="true"] .dsh-csearch-body{pointer-events:none}',
+      '.dsh-cg-archived-badge{flex:none;padding:1px 7px;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap}',
+      '.dsh-cg-archived-note{margin:0 12px 9px 35px;padding:7px 9px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.5}',
+      '.dsh-cg-para--readonly{cursor:default}',
+      '.dsh-cg-para--readonly:hover{border-color:rgba(127,127,127,.28);background:var(--dsw-alias-bg-base);box-shadow:none}',
+      '.dsh-cg-question-toggle--readonly{cursor:default}',
+      '.dsh-cg-question-toggle--readonly:hover{background:transparent}',
       '@keyframes dsh-cg-spin{to{transform:rotate(360deg)}}',
       '@keyframes dsh-cg-mask-in{from{opacity:0}to{opacity:1}}',
     ].join('\n')
@@ -788,6 +806,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       diskCache: true,
       chatCtrlF: true,
       includeSubagents: false,
+      includeArchived: true,
     }
 
     function applyPluginSettings(value) {
@@ -796,7 +815,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       const turns = Number(value.defaultTurns)
       if (Number.isFinite(days) && days >= 0) pluginSettings.defaultDays = Math.min(Math.floor(days), 365)
       if (Number.isFinite(turns) && turns >= 0) pluginSettings.defaultTurns = Math.min(Math.floor(turns), 5000)
-      for (const key of ['backgroundIndex', 'diskCache', 'chatCtrlF', 'includeSubagents']) {
+      for (const key of ['backgroundIndex', 'diskCache', 'chatCtrlF', 'includeSubagents', 'includeArchived']) {
         if (typeof value[key] === 'boolean') pluginSettings[key] = value[key]
       }
     }
@@ -4085,6 +4104,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
             toggle('diskCache', t('config.diskCache'), t('config.diskCacheHint')),
             toggle('chatCtrlF', t('config.chatCtrlF'), t('config.chatCtrlFHint')),
             toggle('includeSubagents', t('config.includeSubagents'), t('config.includeSubagentsHint')),
+            toggle('includeArchived', t('config.includeArchived'), t('config.includeArchivedHint')),
           ),
         ),
       )
@@ -5282,6 +5302,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
 
       const openSession = useCallback(
         (session) => {
+          if (session.archived === true) return
           if (openingSnapshot().active) return
           setPendingRow('s:' + session.id)
           openTarget(session.id, null, titleOf(session))
@@ -5292,6 +5313,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       const jumpQuery = result === null || typeof result.query !== 'string' ? '' : result.query
       const openQuestion = useCallback(
         (session, question) => {
+          if (session.archived === true) return
           if (openingSnapshot().active) return
           setPendingRow('q:' + session.id + ':' + question.seq)
           openTarget(
@@ -5313,6 +5335,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       )
       const openParagraph = useCallback(
         (session, question, paragraph, segments, hitIndex) => {
+          if (session.archived === true) return
           if (openingSnapshot().active) return
           const wantedHit = typeof hitIndex === 'number' && hitIndex >= 0 ? hitIndex : 0
           const parts = Array.isArray(segments)
@@ -5347,17 +5370,24 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       const paragraphRow = (session, question, paragraph) => {
         const files = Array.isArray(paragraph.outputFiles) ? paragraph.outputFiles : []
         const fileOnly = paragraph.kind === 'file'
+        const archived = session.archived === true
         const segments = segmentsOf(displayMarkdown(typeof paragraph.text === 'string' ? paragraph.text : ''), resultWords)
+        const rowProps = archived
+          ? {
+              className: 'dsh-cg-para dsh-cg-para--readonly',
+              key: question.seq + ':' + paragraph.index,
+            }
+          : {
+              type: 'button',
+              className: 'dsh-cg-para',
+              key: question.seq + ':' + paragraph.index,
+              'data-csearch-row': '',
+              title: t('jump.paraHint'),
+              onClick: () => openParagraph(session, question, paragraph),
+            }
         return h(
-          'button',
-          {
-            type: 'button',
-            className: 'dsh-cg-para',
-            key: question.seq + ':' + paragraph.index,
-            'data-csearch-row': '',
-            title: t('jump.paraHint'),
-            onClick: () => openParagraph(session, question, paragraph),
-          },
+          archived ? 'div' : 'button',
+          rowProps,
           h(
             'span',
             { className: 'dsh-cg-para-meta' },
@@ -5367,9 +5397,11 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
             typeof paragraph.hits === 'number' && paragraph.hits > 1
               ? h('span', { className: 'dsh-cg-para-hits' }, t('global.paragraph.hits', { count: paragraph.hits }))
               : null,
-            pendingRow === question.seq + ':' + paragraph.index
-              ? spinner('sm')
-              : h('span', { className: 'dsh-cg-go', 'aria-hidden': 'true' }, h(IconJump, null)),
+            archived
+              ? null
+              : pendingRow === question.seq + ':' + paragraph.index
+                ? spinner('sm')
+                : h('span', { className: 'dsh-cg-go', 'aria-hidden': 'true' }, h(IconJump, null)),
           ),
           fileOnly
             ? h(
@@ -5382,10 +5414,12 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
             : h(
                 'span',
                 { className: 'dsh-cg-snippet' },
-                markSegments(segments, {
-                  onHit: (hit) => openParagraph(session, question, paragraph, segments, hit),
-                  hitTitle: t('jump.hitHint'),
-                }),
+                archived
+                  ? markSegments(segments)
+                  : markSegments(segments, {
+                      onHit: (hit) => openParagraph(session, question, paragraph, segments, hit),
+                      hitTitle: t('jump.hitHint'),
+                    }),
               ),
         )
       }
@@ -5423,6 +5457,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         const hidden = Math.max(0, matchedTotal - paragraphs.length)
         const shownAll = moreRows[moreKey] !== undefined
         const expandable = paragraphs.length > 0
+        const archived = session.archived === true
         const label = h('span', { className: 'dsh-cg-q-tag' }, t('global.question.label', { number: question.number }))
         /* The panel labels its groups 提问/回复; the page says the same thing so a file row's
            origin is never ambiguous. */
@@ -5455,20 +5490,29 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
               roleTag,
               text,
             )
-          : h(
-              'button',
-              {
-                type: 'button',
-                className: 'dsh-cg-question-toggle',
-                'data-csearch-row': '',
-                title: t('jump.paraHint'),
-                onClick: () => openQuestion(session, question),
-              },
-              h('span', { className: 'dsh-cg-caret-space' }),
-              label,
-              roleTag,
-              text,
-            )
+          : archived
+            ? h(
+                'div',
+                { className: 'dsh-cg-question-toggle dsh-cg-question-toggle--readonly' },
+                h('span', { className: 'dsh-cg-caret-space' }),
+                label,
+                roleTag,
+                text,
+              )
+            : h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dsh-cg-question-toggle',
+                  'data-csearch-row': '',
+                  title: t('jump.paraHint'),
+                  onClick: () => openQuestion(session, question),
+                },
+                h('span', { className: 'dsh-cg-caret-space' }),
+                label,
+                roleTag,
+                text,
+              )
         return h(
           'div',
           { className: 'dsh-cg-question', key: openKey },
@@ -5492,7 +5536,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                       : t('global.paragraph.loadAll', { count: hidden }),
                   )
               : null,
-            expandable
+            expandable || archived
               ? null
               : h(
                   'button',
@@ -5535,6 +5579,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         const open = expanded.has(openKey)
         const title = titleOf(session)
         const path = displayPath(session.cwd)
+        const archived = session.archived === true
         const questions = Array.isArray(session.questions) ? session.questions : []
         const canExpand = questions.length > 0
         let hits = session.matched ? 1 : 0
@@ -5586,7 +5631,9 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                 t('global.resultCount', { count: hits }),
               )
             : null,
-            h('button', { type: 'button', className: 'dsh-cg-open', onClick: () => openSession(session) }, t('open')),
+            archived
+              ? h('span', { className: 'dsh-cg-archived-badge', title: t('global.archived.hint') }, t('global.archived.badge'))
+              : h('button', { type: 'button', className: 'dsh-cg-open', onClick: () => openSession(session) }, t('open')),
           ),
           h(
             'div',
@@ -5599,6 +5646,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
               t('global.session.counts', { questions: session.questionTotal, paragraphs: session.paragraphTotal }),
             ),
           ),
+          archived ? h('div', { className: 'dsh-cg-archived-note' }, t('global.archived.notice')) : null,
           open && canExpand ? h('div', { className: 'dsh-cg-questions' }, questions.map((question) => questionBlock(session, question))) : null,
         )
       }
@@ -5620,6 +5668,9 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       }
       if (coverage !== null && typeof coverage.excludedSubagents === 'number' && coverage.excludedSubagents > 0) {
         coverageParts.push(t('global.coverage.excluded', { count: coverage.excludedSubagents }))
+      }
+      if (coverage !== null && typeof coverage.excludedArchived === 'number' && coverage.excludedArchived > 0) {
+        coverageParts.push(t('global.coverage.excludedArchived', { count: coverage.excludedArchived }))
       }
       const coverageIncomplete = coverage !== null && coverage.incomplete === true
       const queryText = query.trim()
