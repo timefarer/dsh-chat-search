@@ -724,6 +724,15 @@ if (
   console.error('FAIL: settings controls still use a faint border')
   process.exit(1)
 }
+/* Focus must replace the border with DSH's blue; an offset outline would leave the old border visible. */
+const configFocusRule = /\.dsh-cfg-input:focus,\.dsh-cfg-select-trigger:focus-visible\{([^}]*)\}/.exec(code)
+if (
+  configFocusRule === null ||
+  configFocusRule[1] !== 'border-color:var(--dsw-alias-state-business-primary,#4f6ef7);outline:none'
+) {
+  console.error('FAIL: settings controls do not replace their border with the DSH blue focus colour')
+  process.exit(1)
+}
 
 plugin.apply(ctx)
 

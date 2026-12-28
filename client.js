@@ -620,7 +620,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cfg-select{position:relative}',
       '.dsh-cfg-select-trigger{height:30px;min-width:126px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.38));border-radius:8px;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer}',
       '.dsh-cfg-input:hover,.dsh-cfg-select-trigger:hover{border-color:var(--dsw-alias-label-tertiary,var(--dsw-alias-border-l2))}',
-      '.dsh-cfg-input:focus,.dsh-cfg-select-trigger:focus-visible{border-color:var(--dsw-alias-brand-primary);outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
+      /* Match the host's Input focus: the border itself turns business blue, with no offset ring that leaves the old border visible. */
+      '.dsh-cfg-input:focus,.dsh-cfg-select-trigger:focus-visible{border-color:var(--dsw-alias-state-business-primary,#4f6ef7);outline:none}',
       '.dsh-cfg-select-caret{font-size:10px;color:var(--dsw-alias-label-secondary)}',
       '.dsh-cfg-select-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:158px;padding:6px;border:.5px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 10px 30px rgba(15,23,42,.14);z-index:30}',
       '.dsh-cfg-select-option{display:flex;align-items:center;justify-content:space-between;width:100%;height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}',
