@@ -197,19 +197,21 @@ const useSessionOlder = (selector) => selector(sessionSnapshotOlder)
 // #region fake Cordis context --------------------------------------------------
 
 const zh = {
-  'action.open': '检索当前对话',
-  'tab.title': '对话检索',
-  'placeholder': '输入关键词',
-  'hint.title': '检索当前对话',
-  'hint.body': '说明',
-  'empty.title': '没有匹配的内容',
-  'empty.body': '换个关键词',
+  'action.open': '搜索当前会话',
+  'tab.title': '会话搜索',
+  'tab.guideDesc': '搜索当前会话的提问、回复与文件名',
+  'search.placeholder': '支持模糊搜索，多个关键词用空格分隔',
+  'search.emptyTitle': '没有匹配的内容',
+  'search.emptyBody': '换个关键词，或放宽日期/轮次筛选。',
+  'search.scope': '搜索范围',
+  'hint.title': '搜索当前会话',
+  'hint.body': '支持搜索提问、回复与文件名；点击结果即可跳转并高亮。',
   'group.turn': '第 {turn} 轮',
   'group.noQuestion': '（无提问文本）',
   'role.user': '提问',
   'role.assistant': '回复',
   'para.index': '第 {index} 段',
-  'summary': '{turns} 组 · {matches} 条结果',
+  'summary': '{turns} 轮 · {matches} 处命中',
   'truncated': '仅显示前 {count} 条',
   'history.missing': '更早的历史尚未加载',
   'history.target': '正在加载到该段落 · 第 {pages} 页',
@@ -221,11 +223,9 @@ const zh = {
   'jump.missing': '尚未加载',
   'clear': '清空',
   'global.title': '全局搜索',
-  'global.placeholder': '支持模糊搜索，多个关键词用空格分隔',
-  'global.subtitle': '支持检索全部会话的标题、问题、段落与文件；结果按“会话 → 问题 → 段落”展开，点击即可打开会话并定位到对应位置。',
+  'global.subtitle': '支持搜索全部会话的标题、问题、段落与文件名；结果按“会话 → 问题 → 段落”展开，点击即可打开会话并定位到对应位置。',
   'global.building': '正在建立索引…',
   'global.ready': '索引已就绪 · 共 {count} 个会话',
-  'global.scope.label': '检索范围',
   'global.scope.all': '会话 + 问题 + 段落',
   'global.scope.sessionQuestion': '会话 + 问题',
   'global.scope.session': '仅会话',
@@ -234,15 +234,13 @@ const zh = {
   'global.scopeHint.all': '任一命中',
   'global.scopeHint.session': '只匹配会话标题',
   'global.search': '搜索',
-  'global.idle': '输入关键词开始全局检索',
-  'global.loading': '检索中…',
+  'global.idle': '输入关键词开始全局搜索',
+  'global.loading': '搜索中…',
   'global.slow.title': '搜索仍在等待 DSH 响应',
   'global.slow.stale': '下方仍是上一次搜索的结果，不是本次搜索的结果。',
   'global.slow.waiting': '搜索请求已发出，正在等待 DSH 返回。',
   'global.slow.note': '如果刚从大会话返回，DSH 可能正在处理会话数据；结果返回后会自动更新，无需重复搜索。',
-  'global.empty': '没有匹配的内容',
-  'global.emptyBody': '换个关键词',
-  'global.error': '检索失败',
+  'global.error': '搜索失败',
   'global.retry': '重试',
   'global.stats': '{sessions} 个会话 · {questions} 个问题 · {paragraphs} 个段落 · {ms}ms',
   'global.indexed': '已索引 {count} 个会话',
@@ -268,7 +266,6 @@ const zh = {
   'filters.summary.range': '{since} ~ {until}',
   'filters.summary.turns': '最近 {count} 轮',
   'filters.summary.all': '全部范围',
-  'panel.scope.label': '检索范围',
   'panel.scope.all': '全部',
   'panel.scope.question': '仅问题',
   'panel.scope.paragraph': '仅段落',
@@ -309,15 +306,15 @@ const zh = {
   'global.recent': '最近搜索',
   'global.clearRecent': '清除历史',
   'global.noRecent': '暂无搜索记录',
-  'global.timeout': '检索超时，请重试',
+  'global.timeout': '搜索超时，请重试',
   'global.jumping': '正在打开会话并定位…',
   'global.coverage.excluded': '已排除 {count} 个子代理会话（可在插件设置中开启「包含子代理会话」）',
-  'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与检索',
+  'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与搜索',
   'global.coverage.incompleteChars': '字符数达到上限：已索引 {indexed} / {eligible} 个会话，约覆盖 {used} / {budget} 字符',
   'global.coverage.incompleteOther': '语料未完全覆盖：已索引 {indexed} / {eligible} 个会话',
   'config.includeSubagents': '包含子代理会话',
   'config.includeSubagentsHint': '默认关闭；开启后子代理会话会进入全局索引与结果',
-  'global.firstIndex': '首次检索需要建立索引',
+  'global.firstIndex': '首次搜索需要建立索引',
 }
 const t = (key, params) => {
   const text = zh[key] === undefined ? key : zh[key]
@@ -666,16 +663,43 @@ if (!/\.dsh-cg-snippet mark\.dsh-csearch-hitmark:hover\{[^}]*rgba\(255,\s*199,\s
   console.error('FAIL: global snippet hover lost its amber keyword feedback')
   process.exit(1)
 }
-if (!/\.dsh-csearch-root>\.dsh-jump-mask\{[^}]*inset:8px[^}]*border-radius:14px/.test(code)) {
-  console.error('FAIL: the panel mask lost its inset treatment over the whole panel')
+if (!/\.dsh-csearch-root>\.dsh-jump-mask\{[^}]*inset:0[^}]*border-radius:14px 14px 0 0/.test(code)) {
+  console.error('FAIL: the panel mask no longer reaches the panel edges')
   process.exit(1)
 }
-if (!/\.dsh-cg-page>\.dsh-jump-mask\{[^}]*max-width:1080px[^}]*translateX\(-50%\)/.test(code)) {
-  console.error('FAIL: the global mask does not follow the centred content column')
+if (!/\[data-dockkit-pane\]:has\(\.dsh-csearch-root>\.dsh-jump-mask\)::after/.test(code)) {
+  console.error('FAIL: the panel mask no longer covers its host pane, including the tab title')
+  process.exit(1)
+}
+if (!/\[data-dockkit-pane\]:has\(\.dsh-csearch-root>\.dsh-jump-mask\) \.dsh-csearch-root>\.dsh-jump-mask[^}]*background:transparent/.test(code)) {
+  console.error('FAIL: the panel mask paints a second scrim over its pane scrim')
+  process.exit(1)
+}
+if (!/\.dsh-cg-page>\.dsh-jump-mask\{[^}]*top:0;bottom:0[^}]*max-width:1080px[^}]*translateX\(-50%\)/.test(code)) {
+  console.error('FAIL: the global mask does not fill its centred content column to the page edges')
   process.exit(1)
 }
 if (!/\.dsh-jump-mask\{[^}]*color-mix\([^}]*--dsw-alias-bg-mask-2[^}]*55%/.test(code)) {
   console.error('FAIL: the mask does not thin the DSH subtle neutral mask colour')
+  process.exit(1)
+}
+if (code.includes('.dsh-csearch-results[data-loading="true"]')) {
+  console.error('FAIL: the panel results still dim underneath the jump mask')
+  process.exit(1)
+}
+/* The two search surfaces must share the prompt/empty/scope wording, not just look similar. */
+const zhBlock = code.slice(code.indexOf('const zh = {'), code.indexOf('const en = {'))
+const enBlock = code.slice(code.indexOf('const en = {'), code.indexOf('const CSS = ['))
+for (const key of ['search.placeholder', 'search.emptyTitle', 'search.emptyBody', 'search.scope']) {
+  const count = (zhBlock.match(new RegExp("'" + key.replace('.', '\\.') + "':", 'g')) || []).length +
+    (enBlock.match(new RegExp("'" + key.replace('.', '\\.') + "':", 'g')) || []).length
+  if (count !== 2) {
+    console.error('FAIL: shared search copy is not defined once per language:', key, count)
+    process.exit(1)
+  }
+}
+if (zhBlock.includes('检索')) {
+  console.error('FAIL: the Chinese UI still mixes 检索 with the 搜索 wording')
   process.exit(1)
 }
 /* The two settings controls need a stronger border than the host's faint dividers. */
@@ -763,13 +787,32 @@ const panelProps = {
 let panelTree = await settle('panel', bodyRegistration.Component, panelProps)
 const panelInput = findNode(panelTree, 'dsh-csearch-input')
 check('search input rendered', panelInput !== null)
+check(
+  'the session search input shares the global multi-keyword placeholder',
+  panelInput !== null && panelInput.props.placeholder === '支持模糊搜索，多个关键词用空格分隔',
+  panelInput === null ? 'no input' : String(panelInput.props.placeholder),
+)
+const panelHintText = flatten(panelTree).join('|').replace(/\|/g, '')
+check(
+  'the empty session-search hint is concise and uses the panel wording',
+  panelHintText.includes('搜索当前会话') &&
+    panelHintText.includes('支持搜索提问、回复与文件名；点击结果即可跳转并高亮。') &&
+    !panelHintText.includes('多个关键词用空格分隔'),
+  panelHintText.slice(0, 220),
+)
 if (panelInput !== null) panelInput.props.onChange({ target: { value: '侧边栏 宽度' } })
 panelTree = await settle('panel', bodyRegistration.Component, panelProps)
 const panelText = flatten(panelTree).join('|')
 const panelPlain = panelText.replace(/\|/g, '')
+const panelResults = findNode(panelTree, 'dsh-csearch-results')
 check('turn 1 group', panelText.includes('第 1 轮'), panelText.slice(0, 200))
 check('turn 2 group', panelText.includes('第 2 轮'), panelText.slice(0, 300))
-check('summary reports 2 groups and 4 matches', panelText.includes('2 组 · 4 条结果'), panelText.slice(0, 300))
+check('summary reports 2 turns and 4 hits', panelText.includes('2 轮 · 4 处命中'), panelText.slice(0, 300))
+check(
+  'session results no longer carry a second loading opacity while the reply is running',
+  panelResults !== null && panelResults.props['data-loading'] === undefined,
+  panelResults === null ? 'no results' : JSON.stringify(panelResults.props),
+)
 check('group header carries the question', panelPlain.includes('帮我把右侧边栏的宽度调整一下'), panelText.slice(0, 300))
 check('reports paragraph position', panelText.includes('第 1 段'))
 check('assistant role label', panelText.includes('回复'))
@@ -830,16 +873,25 @@ const pageProps = {
 let pageTree = await settle('page', page.Component, pageProps)
 const pageInput = findNode(pageTree, 'dsh-cg-input')
 check('global input rendered', pageInput !== null)
+check(
+  'the global and session search inputs share the exact same placeholder',
+  pageInput !== null &&
+    panelInput !== null &&
+    pageInput.props.placeholder === panelInput.props.placeholder,
+  pageInput === null || panelInput === null
+    ? 'missing input'
+    : JSON.stringify([panelInput.props.placeholder, pageInput.props.placeholder]),
+)
 check('all five scopes rendered', flatten(pageTree).join('|').includes('会话 + 问题 + 段落'))
 /* The idle page polls a non-blocking status; a built index hides the first-index hint. */
 const indexedIdleText = flatten(pageTree).join('|')
-check('first-index hint hides once the index exists', !indexedIdleText.includes('首次检索需要建立索引'), indexedIdleText.slice(0, 220))
+check('first-index hint hides once the index exists', !indexedIdleText.includes('首次搜索需要建立索引'), indexedIdleText.slice(0, 220))
 check(
   'placeholder explains the multi-keyword search',
   pageInput !== null && typeof pageInput.props.placeholder === 'string' && pageInput.props.placeholder.includes('支持模糊搜索'),
   pageInput === null ? 'no input' : String(pageInput.props.placeholder),
 )
-check('subtitle names the four match targets', indexedIdleText.includes('标题、问题、段落与文件'), indexedIdleText.slice(0, 260))
+check('subtitle names the four match targets', indexedIdleText.includes('标题、问题、段落与文件名'), indexedIdleText.slice(0, 260))
 /* The Host index is long-lived; remounting the page after a jump must not show the first-build
    workspace again just because this component's state starts empty. */
 const remountTree = renderComponent('page-remount', page.Component, pageProps)
@@ -993,7 +1045,7 @@ const cappedTree = await settle('page-capped', page.Component, pageProps)
 const cappedText = flatten(cappedTree).join('|')
 check(
   'the coverage warning names the session cap and its counts',
-  cappedText.includes('会话数达到上限：已索引 400 / 405 个会话，较早的会话未参与检索'),
+  cappedText.includes('会话数达到上限：已索引 400 / 405 个会话，较早的会话未参与搜索'),
   cappedText.slice(-500),
 )
 check('the incomplete coverage uses the warning style', findAllInClass(cappedTree, 'dsh-cg-coverage--warn').length === 1)
@@ -1183,6 +1235,11 @@ check(
     findAllInClass(localMaskedPanel, 'dsh-jump-mask').length === 1 &&
     localMaskText.includes('正在定位到第 1 段…'),
   localMaskText,
+)
+check(
+  'the separate header loading line stays hidden while the panel mask is visible',
+  !flatten(localMaskedPanel).join('|').replace(/\|/g, '').includes('加载中…'),
+  flatten(localMaskedPanel).join('|').slice(0, 240),
 )
 /* Let the pending pick give up; both its mask and its lock must clear with the error. */
 await new Promise((resolve) => setTimeout(resolve, 1500))

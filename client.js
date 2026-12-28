@@ -117,12 +117,12 @@ window.__ModuleLoader__.load({
     const GLOBAL_ROUTE = 'conversation-search/api'
     /** How long typing waits before a global request goes out. */
 const GLOBAL_DEBOUNCE_MS = 320
-/** A normal local search finishes in well under this; don't flash "检索中…" for it. */
+/** A normal local search finishes in well under this; don't flash "搜索中…" for it. */
 const GLOBAL_LOADING_DELAY_MS = 500
 /** B050 TEMP UX: after this long, say that the visible search is still waiting and why.
     Delete with the slow-search notice once DSH no longer stalls large live sessions. */
 const GLOBAL_SLOW_WAIT_MS = 2_500
-/** A search that never settles must not leave the page on "检索中" forever. */
+/** A search that never settles must not leave the page on "搜索中" forever. */
 /* Cold builds can take tens of seconds on machines with many large logs; repeat searches answer
    from the in-memory corpus, but the first search after start-up still deserves a wider net. */
 const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
@@ -140,21 +140,22 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
     const zh = {
       'meta.title': '会话搜索',
       'tab.title': '会话搜索',
-      'tab.guideDesc': '在当前会话里搜索聊天记录、段落与文件名',
-      'action.open': '检索当前对话',
-      'placeholder': '输入关键词，检索本对话全部消息',
-      'hint.title': '检索当前对话',
-      'hint.body': '输入关键词后，结果会按「提问 → 段落」归类；点击任意结果即可跳到对话中的对应位置。多个关键词用空格分隔，需同时出现。',
-      'empty.title': '没有匹配的内容',
-      'empty.body': '换个关键词，或加载更早的历史后再试一次。',
+      'tab.guideDesc': '搜索当前会话的提问、回复与文件名',
+      'action.open': '搜索当前会话',
+      'search.placeholder': '支持模糊搜索，多个关键词用空格分隔',
+      'search.emptyTitle': '没有匹配的内容',
+      'search.emptyBody': '换个关键词，或放宽日期/轮次筛选。',
+      'search.scope': '搜索范围',
+      'hint.title': '搜索当前会话',
+      'hint.body': '支持搜索提问、回复与文件名；点击结果即可跳转并高亮。',
       'group.turn': '第 {turn} 轮',
       'group.noQuestion': '（无提问文本）',
       'role.user': '提问',
       'role.assistant': '回复',
       'para.index': '第 {index} 段',
-      'summary': '{turns} 组 · {matches} 条结果',
+      'summary': '{turns} 轮 · {matches} 处命中',
       'truncated': '结果较多，仅显示前 {count} 条',
-      'history.missing': '更早的历史尚未加载，检索可能不完整',
+      'history.missing': '更早的历史尚未加载，搜索可能不完整',
       'shortcut.conflict': '「全局搜索」的默认快捷键 {keys} 已被其它命令占用（{ids}）；可在 设置 → 通用设置 → 快捷键 里为它重新绑定',
       'shortcut.fallback': '「全局搜索」的默认快捷键被占用，已临时改用 {keys}；可在 设置 → 通用设置 → 快捷键 里改键',
       'history.target': '正在加载到该段落 · 第 {pages} 页',
@@ -169,7 +170,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'jump.unloaded': '这条结果位于更早的历史中，当前无法跳转（宿主历史不可用）',
       'jump.timeout': '这段历史暂时加载不出来，已停止（可重启后再试）',
       'clear': '清空',
-      'panel.scope.label': '检索范围',
       'panel.scope.all': '全部',
       'panel.scope.question': '仅问题',
       'panel.scope.paragraph': '仅段落',
@@ -177,11 +177,9 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       /* The rail is icon-only: this longer label is the tooltip/aria text, so the scope is clear
          next to the panel tab that is named 会话搜索. */
       'global.railLabel': '全局搜索 · 所有会话',
-      'global.placeholder': '支持模糊搜索，多个关键词用空格分隔',
-      'global.subtitle': '支持检索全部会话的标题、问题、段落与文件；结果按“会话 → 问题 → 段落”展开，点击即可打开会话并定位到对应位置。',
+      'global.subtitle': '支持搜索全部会话的标题、问题、段落与文件名；结果按“会话 → 问题 → 段落”展开，点击即可打开会话并定位到对应位置。',
       'global.building': '正在建立索引…',
       'global.ready': '索引已就绪 · 共 {count} 个会话',
-      'global.scope.label': '检索范围',
       'global.scope.all': '会话 + 问题 + 段落',
       'global.scope.sessionQuestion': '会话 + 问题',
       'global.scope.session': '仅会话',
@@ -193,15 +191,13 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.scopeHint.question': '只匹配提问文本',
       'global.scopeHint.paragraph': '只匹配回复段落',
       'global.search': '搜索',
-      'global.idle': '输入关键词开始全局检索',
-      'global.loading': '检索中…',
+      'global.idle': '输入关键词开始全局搜索',
+      'global.loading': '搜索中…',
       'global.slow.title': '搜索仍在等待 DSH 响应',
       'global.slow.stale': '下方仍是上一次搜索的结果，不是本次搜索的结果。',
       'global.slow.waiting': '搜索请求已发出，正在等待 DSH 返回。',
       'global.slow.note': '如果刚从大会话返回，DSH 可能正在处理会话数据；结果返回后会自动更新，无需重复搜索。',
-      'global.empty': '没有匹配的内容',
-      'global.emptyBody': '换个关键词，或放宽日期/轮次筛选。',
-      'global.error': '检索失败',
+      'global.error': '搜索失败',
       'global.retry': '重试',
       'global.stats': '{sessions} 个会话 · {questions} 个问题 · {paragraphs} 个段落 · {ms}ms',
       'global.indexed': '已索引 {count} 个会话',
@@ -252,14 +248,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.recent': '最近搜索',
       'global.clearRecent': '清除历史',
       'global.noRecent': '暂无搜索记录',
-      'global.timeout': '检索超时，请重试',
+      'global.timeout': '搜索超时，请重试',
       'global.coverage.excluded': '已排除 {count} 个子代理会话（可在插件设置中开启「包含子代理会话」）',
-      'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与检索',
+      'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与搜索',
       'global.coverage.incompleteChars': '字符数达到上限：已索引 {indexed} / {eligible} 个会话，约覆盖 {used} / {budget} 字符',
       'global.coverage.incompleteOther': '语料未完全覆盖：已索引 {indexed} / {eligible} 个会话',
-      'global.firstIndex': '首次检索需要建立索引，可能稍慢',
+      'global.firstIndex': '首次搜索需要建立索引，可能稍慢',
       'global.progress': '正在建立索引 · {done}/{total} 个会话',
-      'command.find': '在对话中查找',
+      'command.find': '在会话中查找',
       'command.global': '全局搜索（所有会话）',
       'filters.label': '筛选',
       'config.title': '搜索设置',
@@ -300,19 +296,20 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
     const en = {
       'meta.title': 'Session search',
       'tab.title': 'Session search',
-      'tab.guideDesc': 'Search this conversation by paragraph or file name',
+      'tab.guideDesc': 'Search questions, replies, and file names in this conversation',
       'action.open': 'Search this conversation',
-      'placeholder': 'Type keywords to search every message',
+      'search.placeholder': 'Fuzzy search; separate keywords with spaces',
+      'search.emptyTitle': 'No matches',
+      'search.emptyBody': 'Try another keyword, or widen the date/turn filter.',
+      'search.scope': 'Search scope',
       'hint.title': 'Search this conversation',
-      'hint.body': 'Results are grouped by question and paragraph. Click a result to jump to that spot. Separate several keywords with spaces; all of them must appear.',
-      'empty.title': 'No matches',
-      'empty.body': 'Try another keyword, or load older history first.',
+      'hint.body': 'Search questions, replies, and file names; click a result to jump and highlight it.',
       'group.turn': 'Turn {turn}',
       'group.noQuestion': '(no question text)',
       'role.user': 'You',
       'role.assistant': 'Reply',
       'para.index': 'Paragraph {index}',
-      'summary': '{turns} groups · {matches} matches',
+      'summary': '{turns} turns · {matches} hits',
       'truncated': 'Showing the first {count} matches',
       'history.missing': 'Older history is not loaded, so results may be incomplete',
       'shortcut.conflict': 'The default shortcut for "Global search", {keys}, is already used by {ids}; rebind it in Settings → General → Shortcuts',
@@ -329,17 +326,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'jump.unloaded': 'This result lives in older history that the Host cannot load right now',
       'jump.timeout': 'That history could not be loaded; stopped (retry after a restart)',
       'clear': 'Clear',
-      'panel.scope.label': 'Search in',
       'panel.scope.all': 'All',
       'panel.scope.question': 'Questions',
       'panel.scope.paragraph': 'Replies',
       'global.title': 'Global search',
       'global.railLabel': 'Global search · all sessions',
-      'global.placeholder': 'Fuzzy search; separate keywords with spaces',
       'global.subtitle': 'Search titles, questions, paragraphs, and file names across every session. Results expand as session → question → paragraph; a click opens the session at that spot.',
       'global.building': 'Building the index…',
       'global.ready': 'Index ready · {count} sessions',
-      'global.scope.label': 'Scope',
       'global.scope.all': 'Session + question + paragraph',
       'global.scope.sessionQuestion': 'Session + question',
       'global.scope.session': 'Session only',
@@ -357,8 +351,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.slow.stale': 'The results below are from the previous search, not this one.',
       'global.slow.waiting': 'The search request has been sent and is waiting for DSH to answer.',
       'global.slow.note': 'If you just returned from a large session, DSH may still be processing its data. Results will update automatically when the response arrives — no need to search again.',
-      'global.empty': 'No matches',
-      'global.emptyBody': 'Try another keyword, or widen the date/turn filter.',
       'global.error': 'Search failed',
       'global.retry': 'Retry',
       'global.stats': '{sessions} sessions · {questions} questions · {paragraphs} paragraphs · {ms}ms',
@@ -737,7 +729,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-csearch-highlight{position:absolute;border-radius:2px;background:rgba(255,199,0,.5)}',
       '.dsh-csearch-highlight--selected{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.35)}',
       '.dsh-csearch-results{display:flex;flex-direction:column;gap:2px}',
-      '.dsh-csearch-results[data-loading="true"]{opacity:.6}',
       '.dsh-csearch-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 8px;color:var(--dsw-alias-label-secondary);font-size:11px}',
       '.dsh-csearch-enter{opacity:.75}',
       '.dsh-csearch-group{margin:0 0 8px;padding-left:9px;border-left:1.5px solid var(--dsw-alias-border-l1)}',
@@ -762,10 +753,16 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked,.dsh-csearch-snippet mark.dsh-csearch-hitmark--picked:hover{background:rgba(74,144,255,.38);box-shadow:0 0 0 1px rgba(74,144,255,.45);color:inherit}',
       /* A long wait needs a clear, blocking signal; the scrim sits above both the page and its panel. */
       '.dsh-jump-mask{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;border-radius:inherit;background:rgba(0,0,0,.06);background:color-mix(in srgb,var(--dsw-alias-bg-mask-2,rgba(0,0,0,.12)) 55%,transparent);cursor:progress;overscroll-behavior:contain;animation:dsh-cg-mask-in .12s ease-out}',
-      /* The panel mask covers the search field too, with 8px breathing room from the panel edge. */
-      '.dsh-csearch-root>.dsh-jump-mask{inset:8px;border-radius:14px}',
-      /* The global mask follows the centred search column instead of spanning the whole main pane. */
-      '.dsh-cg-page>.dsh-jump-mask{top:8px;bottom:8px;left:50%;right:auto;width:100%;max-width:1080px;transform:translateX(-50%);border-radius:14px}',
+      /* The panel mask covers the search field too. Its scrim is painted one level up on the DSH
+         pane so it includes the tab title and reaches the pane's bottom edge; the inner mask
+         keeps the card and the interaction lock. The fallback keeps the scrim if a host has no
+         dockkit pane marker (older DSH layouts). */
+      '.dsh-csearch-root>.dsh-jump-mask{inset:0;border-radius:14px 14px 0 0}',
+      '[data-dockkit-pane]:has(.dsh-csearch-root>.dsh-jump-mask),[data-dockkit-float]:has(.dsh-csearch-root>.dsh-jump-mask){position:relative}',
+      '[data-dockkit-pane]:has(.dsh-csearch-root>.dsh-jump-mask)::after,[data-dockkit-float]:has(.dsh-csearch-root>.dsh-jump-mask)::after{content:"";position:absolute;inset:0;z-index:59;border-radius:14px 14px 0 0;pointer-events:none;background:rgba(0,0,0,.06);background:color-mix(in srgb,var(--dsw-alias-bg-mask-2,rgba(0,0,0,.12)) 55%,transparent)}',
+      '[data-dockkit-pane]:has(.dsh-csearch-root>.dsh-jump-mask) .dsh-csearch-root>.dsh-jump-mask,[data-dockkit-float]:has(.dsh-csearch-root>.dsh-jump-mask) .dsh-csearch-root>.dsh-jump-mask{background:transparent}',
+      /* The global mask keeps the centred content column but fills it to the page edges. */
+      '.dsh-cg-page>.dsh-jump-mask{top:0;bottom:0;left:50%;right:auto;width:100%;max-width:1080px;transform:translateX(-50%);border-radius:14px 14px 0 0}',
       '.dsh-jump-mask-card{display:flex;align-items:flex-start;gap:10px;width:min(300px,calc(100% - 20px));padding:12px 14px;border-radius:12px;box-sizing:border-box;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary);box-shadow:0 14px 40px rgba(0,0,0,.22)}',
       '.dsh-jump-mask-spinner{display:inline-flex;flex:none;margin-top:1px;color:var(--dsw-alias-brand-primary)}',
       '.dsh-jump-mask-spinner .dsh-spin{width:18px;height:18px}',
@@ -4621,13 +4618,13 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         body = h(
           'div',
           { className: 'dsh-csearch-empty' },
-          h('strong', null, t('empty.title')),
-          h('span', null, t('empty.body')),
+          h('strong', null, t('search.emptyTitle')),
+          h('span', null, t('search.emptyBody')),
         )
       } else {
         body = h(
           'div',
-          { className: 'dsh-csearch-results', 'data-loading': running ? 'true' : 'false' },
+          { className: 'dsh-csearch-results' },
           h(
             'div',
             { className: 'dsh-csearch-summary' },
@@ -4718,10 +4715,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
               ref: inputRef,
               className: 'dsh-csearch-input',
               value: query,
-              placeholder: t('placeholder'),
+              placeholder: t('search.placeholder'),
               spellCheck: false,
               autoComplete: 'off',
-              'aria-label': t('placeholder'),
+              'aria-label': t('search.placeholder'),
               disabled: jumpLocked,
               onChange,
               onKeyDown,
@@ -4740,7 +4737,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
             ? null
             : h(
                 'div',
-                { className: 'dsh-csearch-scopes', role: 'radiogroup', 'aria-label': t('panel.scope.label') },
+                { className: 'dsh-csearch-scopes', role: 'radiogroup', 'aria-label': t('search.scope') },
                 ['all', 'question', 'paragraph'].map((id) =>
                   h(
                     'button',
@@ -4849,7 +4846,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                     )
                   : null,
               ),
-          loadingTarget !== '' && error === ''
+          loadingTarget !== '' && error === '' && !showPanelMask
             ? h('div', { className: 'dsh-csearch-summary' }, t('history.loading'))
             : null,
         ),
@@ -4994,7 +4991,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         const force = forceRefresh.current
         forceRefresh.current = false
         /* Re-entering the page revalidates the remembered tree. That first pass stays quiet:
-           the results are already on screen, and a "检索中…" pulse made a healthy page look stuck. */
+           the results are already on screen, and a "搜索中…" pulse made a healthy page look stuck. */
         const quietRevalidate =
           firstSearch.current &&
           result !== null &&
@@ -5708,8 +5705,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         body = h(
           'div',
           { className: 'dsh-cg-state' },
-          h('strong', null, t('global.empty')),
-          h('span', null, t('global.emptyBody')),
+          h('strong', null, t('search.emptyTitle')),
+          h('span', null, t('search.emptyBody')),
           scope === 'all'
             ? null
             : h('button', { type: 'button', className: 'dsh-cg-submit', onClick: () => chooseScope('all') }, t('global.widen')),
@@ -5763,10 +5760,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                 ref: inputRef,
                 className: 'dsh-cg-input',
                 value: query,
-                placeholder: t('global.placeholder'),
+                placeholder: t('search.placeholder'),
                 spellCheck: false,
                 autoComplete: 'off',
-                'aria-label': t('global.placeholder'),
+                'aria-label': t('search.placeholder'),
                 disabled: refreshingNow || jumpLocked,
                 onChange,
                 onKeyDown,
@@ -5832,8 +5829,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
             : null,
           h(
             'div',
-            { className: 'dsh-cg-scopes', role: 'radiogroup', 'aria-label': t('global.scope.label') },
-            h('span', { className: 'dsh-cg-scope-label' }, t('global.scope.label')),
+            { className: 'dsh-cg-scopes', role: 'radiogroup', 'aria-label': t('search.scope') },
+            h('span', { className: 'dsh-cg-scope-label' }, t('search.scope')),
             SCOPES.map((option) =>
               h(
                 'button',
