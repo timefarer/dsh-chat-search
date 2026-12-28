@@ -1,5 +1,55 @@
 # 更新记录
 
+## 1.4.1
+
+本版包含 1.4.0 之后完成的插件概述页、截图与设置页聚焦样式更新，并完整保留 **1.4.0 的功能更新**。从 1.3.3 直接升级的用户会一并获得下面「1.4.0 的更新」的全部内容；已经使用 1.4.0 的用户只需看「1.4.1 的变更」。
+
+### 1.4.1 的变更
+
+- **设置页输入框聚焦样式修正**：设置页的「默认每会话轮次」输入框与「默认时间范围」下拉按钮获得焦点时，边框直接变为 DSH 业务蓝，不再叠加带偏移的描边，避免旧边框与新高亮同时可见。
+- **插件概述页适配「设置 / 概述」分栏**：DSH 0.4.0-rc.1 的插件详情将设置与概述分成两个标签页后，概述保留全局搜索和会话搜索两个入口的示例，两张截图相邻展示，去掉与设置重复的快捷键和开关说明；相关入口统一指向「设置」。
+- **更新 1.4.0 界面截图**：替换全局搜索、会话搜索两张截图，保留编号标注与图例；去除工作区/会话列表、账号与费用信息，并模糊侧栏「自动化任务」下方的第三方插件名称。
+- **说明与元数据对齐**：插件简介统一使用「问题、段落、文件名」，补全搜索范围、两个入口和快捷键；README 与相关文档的设置入口改为 `插件 → 会话搜索 → 设置`。
+
+### 1.4.0 的更新（已包含在本版）
+
+- **全局搜索默认排除子代理会话**：子代理会话也是独立的会话日志，数量可能远多于主对话；它们会占用 400 会话 / 800 万字符的索引额度，并淹没主会话的结果。现在默认跳过 `origin: "subagent"`（旧日志以 `delegationDepth > 0` 兜底）；如需检索，可在插件页开启「包含子代理会话」。
+- **语料覆盖情况可见**：全局页会显示被排除的子代理数量；达到会话数或字符数上限时，会直接给出已索引 / 符合条件的会话数与字符覆盖，不再让较早的会话静默消失。该提示与“仅显示前 N 个会话”的结果条数上限分开。
+- **最近搜索可一键清空**：最近搜索移到搜索框下方一行；清空操作立即生效，并同步清除页面与磁盘记录，持久化失败时自动恢复。之后的搜索会重新记录。
+- **长会话、流式回复和重复检索更稳定**：相同条件的重复查询优先复用结果；内存中已有语料时不再等待整库重建；后台索引不会因活跃会话事件数持续变化而反复重建，live 会话只解析新增事件并分时让出主线程；持久化会话按文件大小/修改时间复用解析结果。快速查询不闪加载提示，只有超过 500ms 才显示，并保留 90 秒超时保护。
+- **跳转、等待和界面更一致**：点击结果后，全局页和会话搜索都会显示贴合所在面板的等待蒙版；全局蒙版铺满内容列，会话蒙版覆盖到「会话搜索」标题栏和面板底边。等待文案沿用“正在打开会话并定位…”→“正在定位到第 N 段…”，落地即撤；返回全局页时已有结果保持稳定，跳转后的选中行与关键词高亮不丢失。会话结果在回复生成中不再额外变暗，蒙版下也不再重复显示「加载中…」；全局页取消蓝色选中态，蓝色只保留给会话搜索面板与对话落点之间的对应。
+- **搜索提示与文案统一**：全局和会话搜索框共用同一提示“支持模糊搜索，多个关键词用空格分隔”；空结果和“搜索范围”使用同一文案；中文界面统一用“搜索”。功能说明、范围和统计统一使用“问题 / 段落”，每条结果的角色标签保留“提问 / 回复”。会话搜索的空态说明也精简为与全局一致的表达。
+- **等待说明（临时）**：全局搜索超过 2.5 秒仍未返回时，会明确说明仍在等待 DSH；若刚从大会话返回，DSH 可能仍在处理数据；下方仍是旧结果时会标注为上一次搜索。该说明不缩短实际等待，也不宣称问题已修复，DSH 修复根因后会移除。
+- **其他改进**：插件设置页输入框边界更清晰；全局结果的具体命中词可单独点击，整行点击默认选中第一处；从会话返回全局搜索不再误显示整页「正在建立索引…」；相对时间筛选不再显示原始键名。
+- **已知问题（DSH 侧，尚未修复）**：DSH 0.4.0-rc.1 在渲染包含大量事件且带交付文件卡片的回合时，可能在 Host 主线程全量复制会话，使全局搜索等请求排队数十秒。根因已定位到 DSH，修复需等待上游；本插件只提供等待说明，无法消除这段阻塞。
+- **升级提示**：1.4.0 默认不再索引子代理会话；如果依赖这部分内容，请在插件页打开「包含子代理会话」。无需手工修改配置文件。
+- **兼容范围**：支持 DSH `>=0.2.0-rc.1 <0.5.0-0`（0.2.0-rc.1 至 0.4.x）；已在 DSH 0.4.0-rc.1 上验证，不包含 0.5.0 及其预发布版本。
+
+**English**
+
+This release ships the plugin overview, screenshot and settings-focus updates completed after 1.4.0, and includes **all of the 1.4.0 feature updates**. If you upgrade directly from 1.3.3, the included 1.4.0 updates below apply as well; if you already use 1.4.0, only the 1.4.1 changes are new.
+
+### Changes in 1.4.1
+
+- **Settings control focus fixed**: focusing the default-turns input or the default-time-range trigger now turns its border directly into DSH business blue. The offset outline that left the old border visible is gone.
+- **Overview adapted to the Settings / Overview split**: with DSH 0.4.0-rc.1 splitting the plugin page into Settings and Overview tabs, the overview keeps both Global search and Conversation search examples, places the two screenshots together, and removes shortcut and switch descriptions that belong in Settings. Settings references now point to the Settings tab.
+- **Fresh 1.4.0 screenshots**: both screenshots were replaced and keep their numbered callouts and legends. Workspace and session lists, account and billing details, and third-party plugin names under “Automation” in the sidebar are removed or blurred.
+- **Copy and metadata aligned**: plugin descriptions use questions, paragraphs and file names and now cover search scopes, both entry points and shortcuts; README and related docs point to Plugins → Session search → Settings.
+
+### Included updates from 1.4.0
+
+- **Subagent sessions are excluded from global search by default**: subagent sessions are separate logs and can far outnumber top-level conversations. They consume the 400-session / 8-million-character index budget and crowd out main results. They are now skipped by default (`origin: "subagent"`, with a `delegationDepth > 0` fallback for older logs). Turn on **Include subagent sessions** on the plugin page to search them again.
+- **Coverage is visible**: the global page reports excluded subagent sessions. When the session or character limit is reached, it shows how many eligible sessions were indexed and how much text is covered, instead of silently dropping older sessions. This is separate from the result cap.
+- **Recent searches can be cleared in one click**: recent searches sit in one row under the search box. Clearing takes effect immediately and removes both the on-page and on-disk history; if persistence fails, the list is restored. Later searches start recording again.
+- **More stable with long histories, streaming replies, and repeated searches**: identical queries reuse remembered results; with an in-memory corpus, searches no longer wait for a full rebuild; the background index does not rebuild again and again while a live session keeps growing, and live sessions fold only new events with cooperative yielding. Stored sessions reuse parsed results by file size/mtime. Fast searches do not flash a loading indicator; loading appears after 500ms with a 90-second watchdog.
+- **More consistent jumps, waits, and masks**: clicking a result shows a wait mask scoped to the global page or the session-search panel. The global mask fills its content column; the session mask covers the tab title and reaches the pane’s bottom edge. Stage copy runs “Opening the session and locating…” → “Locating paragraph N…” and clears on landing. Returning to global keeps remembered results stable; selected rows and keyword highlights survive a jump. Session results no longer dim while a reply is still running, and the duplicate “Loading…” line under the mask is gone. The global page no longer uses blue selection; blue is reserved for the mapping between panel results and conversation paragraphs.
+- **Unified search prompts and copy**: both search boxes share “Fuzzy search; separate keywords with spaces”; empty-result and scope labels share the same wording; the Chinese UI uses “搜索” consistently. Descriptions, scopes, and counts use “question / paragraph” as search targets while each result row keeps its role label (You / Reply). The session-search empty hint is shorter and matches the global page.
+- **Long-wait notice (temporary)**: when a global search is still waiting after 2.5 seconds, the page says it is waiting for DSH and notes that DSH may still be processing session data after returning from a large session. If old results are on screen, it labels them as the previous search. The notice does not shorten the wait or claim the issue is fixed, and will be removed when DSH fixes the root cause.
+- **Other improvements**: clearer borders on plugin-page inputs; individual hit words in global results are clickable and clicking a row selects the first hit; returning from a session no longer flashes a full-page “Building the index…”; relative time filters no longer show raw key names.
+- **Known issue (DSH side, not fixed)**: on DSH 0.4.0-rc.1, rendering a large turn with deliverable file cards can cause DSH to copy a whole live session on its Host thread, queueing global search and other requests for tens of seconds. The root cause is in DSH and awaits an upstream fix; this plugin can only explain the wait and cannot remove the stall.
+- **Upgrade note**: 1.4.0 excludes subagent sessions by default. If you rely on them, turn on **Include subagent sessions** on the plugin page. No manual config migration is needed.
+- **Compatibility**: supports DSH `>=0.2.0-rc.1 <0.5.0-0` (0.2.0-rc.1 through 0.4.x); verified on DSH 0.4.0-rc.1 and excludes 0.5.0 and its prereleases.
+
 ## 1.4.0
 
 - **全局搜索默认排除子代理会话**：子代理会话也是独立的会话日志，数量可能远多于主对话；它们会占用 400 会话 / 800 万字符的索引额度，并淹没主会话的结果。现在默认跳过 `origin: "subagent"`（旧日志以 `delegationDepth > 0` 兜底）；如需检索，可在插件页开启「包含子代理会话」。
