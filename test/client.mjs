@@ -199,13 +199,13 @@ const useSessionOlder = (selector) => selector(sessionSnapshotOlder)
 const zh = {
   'action.open': '搜索当前会话',
   'tab.title': '会话搜索',
-  'tab.guideDesc': '搜索当前会话的提问、回复与文件名',
+  'tab.guideDesc': '搜索当前会话的问题、段落与文件名',
   'search.placeholder': '支持模糊搜索，多个关键词用空格分隔',
   'search.emptyTitle': '没有匹配的内容',
   'search.emptyBody': '换个关键词，或放宽日期/轮次筛选。',
   'search.scope': '搜索范围',
   'hint.title': '搜索当前会话',
-  'hint.body': '支持搜索提问、回复与文件名；点击结果即可跳转并高亮。',
+  'hint.body': '支持搜索问题、段落与文件名；点击结果即可跳转并高亮。',
   'group.turn': '第 {turn} 轮',
   'group.noQuestion': '（无提问文本）',
   'role.user': '提问',
@@ -702,6 +702,13 @@ if (zhBlock.includes('检索')) {
   console.error('FAIL: the Chinese UI still mixes 检索 with the 搜索 wording')
   process.exit(1)
 }
+if (
+  !zhBlock.includes("'hint.body': '支持搜索问题、段落与文件名；点击结果即可跳转并高亮。'") ||
+  !zhBlock.includes("'tab.guideDesc': '搜索当前会话的问题、段落与文件名'")
+) {
+  console.error('FAIL: session-search descriptions do not use the question/paragraph search targets')
+  process.exit(1)
+}
 /* The two settings controls need a stronger border than the host's faint dividers. */
 if (
   !/\.dsh-cfg-select-trigger\{[^}]*border:1px solid/.test(code) ||
@@ -796,7 +803,7 @@ const panelHintText = flatten(panelTree).join('|').replace(/\|/g, '')
 check(
   'the empty session-search hint is concise and uses the panel wording',
   panelHintText.includes('搜索当前会话') &&
-    panelHintText.includes('支持搜索提问、回复与文件名；点击结果即可跳转并高亮。') &&
+    panelHintText.includes('支持搜索问题、段落与文件名；点击结果即可跳转并高亮。') &&
     !panelHintText.includes('多个关键词用空格分隔'),
   panelHintText.slice(0, 220),
 )

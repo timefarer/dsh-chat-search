@@ -33,8 +33,8 @@ paragraph with the matched words highlighted.
 
 ![Global search example: searching for “refund flow” with results grouped by session, question and paragraph](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/preview-global.en.svg)
 
-**In-conversation search — just the open chat.** The sidebar groups hits by turn and shows the question,
-reply, paragraph and hit count.
+**In-conversation search — just the open chat.** The sidebar groups hits by turn and labels each result
+with its role (you or reply), paragraph position, and hit count.
 
 ![Conversation search example: matches in the open conversation](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/preview-panel.en.svg)
 

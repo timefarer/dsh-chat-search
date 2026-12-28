@@ -26,7 +26,7 @@
 
 ![全局搜索示例：搜索“会话搜索”，结果按会话、问题、段落展开](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/shot-global.zh.png)
 
-**会话内搜索：在当前对话里搜。** 右侧栏按轮次分组，显示提问、回复、段落和命中次数。
+**会话内搜索：在当前对话里搜。** 右侧栏按轮次分组，每条结果标出角色（提问 / 回复）、段落位置和命中次数。
 
 ![会话搜索示例：当前对话中的命中结果](https://raw.githubusercontent.com/timefarer/dsh-chat-search/main/docs/shot-panel.zh.png)
 
