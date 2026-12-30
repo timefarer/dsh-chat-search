@@ -267,7 +267,11 @@ check(
   allValue.sessions[0].questions[0].paragraphs.every((p) => p.kind !== 'text' || p.outputFiles.length === 0),
   JSON.stringify(allValue.sessions[0].questions[0].paragraphs.map((p) => [p.kind, p.outputFiles])),
 )
-check('all: stats counted', allValue.stats.sessions === 1 && allValue.stats.questions === 2, JSON.stringify(allValue.stats))
+check(
+  'all: stats counted',
+  allValue.stats.sessions === 1 && allValue.stats.questions === 2 && allValue.stats.archivedSessions === 0,
+  JSON.stringify(allValue.stats),
+)
 check(
   'all: stats report the cache counters',
   typeof allValue.stats.cacheHits === 'number' && typeof allValue.stats.cacheCandidates === 'number',
@@ -385,8 +389,13 @@ check(
 )
 check(
   'an archived session is returned with its archived marker',
-  untitledSession !== undefined && untitledSession.archived === true,
-  JSON.stringify(untitledSession && untitledSession.archived),
+  untitledSession !== undefined &&
+    untitledSession.archived === true &&
+    untitled.body.value.stats.archivedSessions === 1,
+  JSON.stringify({
+    archived: untitledSession && untitledSession.archived,
+    archivedSessions: untitled.body.value.stats.archivedSessions,
+  }),
 )
 check(
   'a normal session is not marked archived',
@@ -398,14 +407,18 @@ archivedSessionIds.length = 0
 const unarchived = await post({ action: 'search', query: '排序', scope: 'all' })
 check(
   'unarchiving updates an existing cached query without a rebuild',
-  unarchived.body.value.sessions.length === 1 && unarchived.body.value.sessions[0].archived === false,
+  unarchived.body.value.sessions.length === 1 &&
+    unarchived.body.value.sessions[0].archived === false &&
+    unarchived.body.value.stats.archivedSessions === 0,
   JSON.stringify(unarchived.body.value.sessions.map((session) => [session.id, session.archived])),
 )
 archivedSessionIds.push('s3')
 const rearchived = await post({ action: 'search', query: '排序', scope: 'all' })
 check(
   're-archiving updates the cached query again',
-  rearchived.body.value.sessions.length === 1 && rearchived.body.value.sessions[0].archived === true,
+  rearchived.body.value.sessions.length === 1 &&
+    rearchived.body.value.sessions[0].archived === true &&
+    rearchived.body.value.stats.archivedSessions === 1,
   JSON.stringify(rearchived.body.value.sessions.map((session) => [session.id, session.archived])),
 )
 
@@ -1087,6 +1100,7 @@ const archivedOff = await postTo(archiveRoutes[0], { action: 'search', query: '�
 check(
   'includeArchived:false leaves archived sessions out of the corpus',
   archivedOff.body.value.sessions.length === 0 &&
+    archivedOff.body.value.stats.archivedSessions === 0 &&
     archivedOff.body.value.stats.coverage.excludedArchived === 1 &&
     archivedOff.body.value.stats.coverage.excludedSubagents === 1 &&
     archivedOff.body.value.stats.coverage.eligibleSessions === 6 &&

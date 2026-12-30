@@ -221,6 +221,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.archived.badge': '已归档',
       'global.archived.hint': '已归档会话不能打开；结果仅供查看',
       'global.archived.notice': '已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。',
+      'global.archived.included': '结果中含 {count} 个已归档会话（只读）',
       'open': '打开',
       'expandAll': '全部展开',
       'collapseAll': '全部收起',
@@ -381,6 +382,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.archived.badge': 'Archived',
       'global.archived.hint': 'Archived sessions cannot be opened; these results are read-only',
       'global.archived.notice': 'Archived sessions cannot be opened, so these results are read-only. Unarchive the session in DSH to jump to it.',
+      'global.archived.included': '{count} archived sessions included in these results (read-only)',
       'open': 'Open',
       'expandAll': 'Expand all',
       'collapseAll': 'Collapse all',
@@ -785,8 +787,11 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-jump-mask-note{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary))}',
       '.dsh-cg-page[data-jumping="true"] .dsh-cg-bar,.dsh-cg-page[data-jumping="true"] .dsh-cg-tree,.dsh-cg-page[data-jumping="true"] .dsh-cg-stats-actions{pointer-events:none}',
       '.dsh-csearch-root[data-jumping="true"] .dsh-csearch-head,.dsh-csearch-root[data-jumping="true"] .dsh-csearch-body{pointer-events:none}',
-      '.dsh-cg-archived-badge{flex:none;padding:1px 7px;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap}',
-      '.dsh-cg-archived-note{margin:0 12px 9px 35px;padding:7px 9px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.5}',
+      '.dsh-cg-archived-badge{display:inline-flex;align-items:center;gap:4px;flex:none;padding:1px 7px;border:.5px dashed var(--dsw-alias-border-l2);border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary));font-size:11px;white-space:nowrap;opacity:.8}',
+      '.dsh-cg-archived-badge .dsh-cg-archived-lock{flex:none;display:block}',
+      '.dsh-cg-archived-banner{display:flex;align-items:flex-start;gap:8px;margin:2px 12px 10px 35px;padding:8px 10px;border:1px dashed var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.55}',
+      '.dsh-cg-archived-banner .dsh-cg-archived-lock{flex:none;display:block;margin-top:1px;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary))}',
+      '.dsh-cg-archived-banner-text{min-width:0}',
       '.dsh-cg-para--readonly{cursor:default}',
       '.dsh-cg-para--readonly:hover{border-color:rgba(127,127,127,.28);background:var(--dsw-alias-bg-base);box-shadow:none}',
       '.dsh-cg-question-toggle--readonly{cursor:default}',
@@ -3692,6 +3697,24 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       )
     }
 
+    /** Lock for archived results, indicating the read-only state next to their labels and notes. */
+    function IconLock(props) {
+      const size = props !== undefined && props !== null && typeof props.size === 'number' ? props.size : 12
+      return h(
+        'svg',
+        {
+          viewBox: '0 0 16 16',
+          width: size,
+          height: size,
+          fill: 'none',
+          className: props !== undefined && props !== null ? props.className : undefined,
+          'aria-hidden': 'true',
+        },
+        h('rect', { x: '3.5', y: '7', width: '9', height: '6.2', rx: '1.5', stroke: 'currentColor', strokeWidth: '1.3' }),
+        h('path', { d: 'M5.4 7V5.1a2.6 2.6 0 0 1 5.2 0V7', stroke: 'currentColor', strokeWidth: '1.3', strokeLinecap: 'round' }),
+      )
+    }
+
     /** The left rail's glyph: a magnifier over message lines. */
     function GlobalSearchIcon(props) {
       const size = typeof props.size === 'number' ? props.size : 18
@@ -5632,7 +5655,12 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
               )
             : null,
             archived
-              ? h('span', { className: 'dsh-cg-archived-badge', title: t('global.archived.hint') }, t('global.archived.badge'))
+              ? h(
+                  'span',
+                  { className: 'dsh-cg-archived-badge', title: t('global.archived.hint') },
+                  h(IconLock, { size: 11, className: 'dsh-cg-archived-lock' }),
+                  t('global.archived.badge'),
+                )
               : h('button', { type: 'button', className: 'dsh-cg-open', onClick: () => openSession(session) }, t('open')),
           ),
           h(
@@ -5646,7 +5674,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
               t('global.session.counts', { questions: session.questionTotal, paragraphs: session.paragraphTotal }),
             ),
           ),
-          archived ? h('div', { className: 'dsh-cg-archived-note' }, t('global.archived.notice')) : null,
+          archived
+            ? h(
+                'div',
+                { className: 'dsh-cg-archived-banner', role: 'note' },
+                h(IconLock, { size: 13, className: 'dsh-cg-archived-lock' }),
+                h('span', { className: 'dsh-cg-archived-banner-text' }, t('global.archived.notice')),
+              )
+            : null,
           open && canExpand ? h('div', { className: 'dsh-cg-questions' }, questions.map((question) => questionBlock(session, question))) : null,
         )
       }
@@ -5655,6 +5690,9 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       const sessions = result !== null && Array.isArray(result.sessions) ? result.sessions : []
       const coverage = stats !== null && stats.coverage !== null && typeof stats.coverage === 'object' ? stats.coverage : null
       const coverageParts = []
+      if (stats !== null && typeof stats.archivedSessions === 'number' && stats.archivedSessions > 0) {
+        coverageParts.push(t('global.archived.included', { count: stats.archivedSessions }))
+      }
       if (coverage !== null && coverage.incomplete === true) {
         const values = {
           indexed: coverage.indexedSessions,

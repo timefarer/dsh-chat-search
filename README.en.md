@@ -101,7 +101,7 @@ Open `Plugins → Session search → Settings` (the Overview tab holds the two e
 | Disk cache | On | Caches parsed sessions on disk so a restart re-reads only changed sessions. Off = neither read nor write it |
 | Ctrl/Cmd+F scope compatibility | On | When on, Ctrl/Cmd+F follows focus: inside a code/plain-text preview it finds in the file; in chat and other areas it opens conversation search. A shortcut already taken by another plugin is not affected by this switch. |
 | Include subagent sessions | Off | By default subagent sessions are not indexed; turn on to include them in global indexing and results |
-| Include archived sessions | On | Archived sessions stay searchable, but results are read-only: no open or jump actions, with a note to unarchive in DSH first. Off = exclude them from the global index and results |
+| Include archived sessions | On | Archived sessions stay searchable, but results are read-only: no open or jump actions, with a note to unarchive in DSH first. The summary reports how many archived sessions are included. Off = exclude them from the global index and results |
 
 Shortcuts themselves are not duplicated here: manage them in Settings → General → Shortcuts, where
 conflicts are reported and keys can be rebound.
@@ -111,7 +111,7 @@ consume the 400-session / 8-million-character index budget, push older top-level
 flood results with non-target conversations. Turn on “Include subagent sessions” in
 `Plugins → Session search → Settings` when you need to search subagent transcripts.
 
-**Archived sessions are read-only**: DSH cannot open an archived session directly. They are still searched by default, but each result is marked “Archived” and explains that the session must be unarchived in DSH first; the session open button and all question or paragraph jump actions are removed. Turn off “Include archived sessions” to leave them out of the global index and results.
+**Archived sessions are read-only**: DSH cannot open an archived session directly. They are still searched by default, but each result is marked “Archived” and explains that the session must be unarchived in DSH first; the session open button and all question or paragraph jump actions are removed. Archived hints use a separate notice banner, the “Archived” badge uses a disabled style, and the summary reports how many archived sessions are included. Turn off “Include archived sessions” to leave them out of the global index and results.
 
 Background refreshes are silent: they never show “Building the index…” or interrupt the current page.
 Only a cold start (no cache) and the manual “Refresh index” button show progress.

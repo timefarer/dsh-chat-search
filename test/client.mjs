@@ -291,6 +291,7 @@ const zh = {
   'global.archived.badge': '已归档',
   'global.archived.hint': '已归档会话不能打开；结果仅供查看',
   'global.archived.notice': '已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。',
+  'global.archived.included': '结果中含 {count} 个已归档会话（只读）',
   'open': '打开',
   'expandAll': '全部展开',
   'collapseAll': '全部收起',
@@ -524,6 +525,7 @@ globalThis.fetch = async (url, init) => {
       sessions: 1,
       questions: 1,
       paragraphs: 1,
+      archivedSessions: query.includes('归档') ? 1 : 0,
       indexed: 3,
       truncated: false,
       tookMs: 7,
@@ -1107,6 +1109,17 @@ check(
   'an archived session result carries the archived badge',
   findNode(archivedTree, 'dsh-cg-archived-badge') !== null && archivedText.includes('已归档'),
   archivedText.slice(0, 400),
+)
+check(
+  'the archived notice is a separate banner with lock affordances',
+  findNode(archivedTree, 'dsh-cg-archived-banner') !== null &&
+    findAllInClass(archivedTree, 'dsh-cg-archived-lock').length === 2,
+  archivedText.slice(0, 500),
+)
+check(
+  'the result explanation counts the archived sessions shown',
+  archivedText.includes('结果中含 1 个已归档会话（只读）'),
+  archivedText.slice(0, 600),
 )
 check(
   'an archived result explains why it cannot be opened',

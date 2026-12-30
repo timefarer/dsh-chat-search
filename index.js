@@ -1668,6 +1668,7 @@ function emptyResult(query, scope, started) {
     sessions: [],
     stats: {
       sessions: 0,
+      archivedSessions: 0,
       questions: 0,
       paragraphs: 0,
       indexed: 0,
@@ -1693,6 +1694,7 @@ function searchCorpus(corpus, query, scope, started, filters, paragraphCap, only
   const untilMs = dayEndMs(filters.until)
   const turnLimit = filters.turns > 0 ? filters.turns : 0
   const sessions = []
+  let archivedSessionCount = 0
   let questionCount = 0
   let paragraphCount = 0
   let truncated = false
@@ -1800,6 +1802,7 @@ function searchCorpus(corpus, query, scope, started, filters, paragraphCap, only
         questionCount += 1
       }
       if (!sessionMatched && questions.length === 0) continue
+      if (entryArchived) archivedSessionCount += 1
       sessions.push({
         id: entry.id,
         title: entry.title,
@@ -1825,6 +1828,7 @@ function searchCorpus(corpus, query, scope, started, filters, paragraphCap, only
     sessions,
     stats: {
       sessions: sessions.length,
+      archivedSessions: archivedSessionCount,
       questions: questionCount,
       paragraphs: paragraphCount,
       indexed: corpus.size,
