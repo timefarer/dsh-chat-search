@@ -113,6 +113,8 @@ flood results with non-target conversations. Turn on “Include subagent session
 
 **Archived sessions are read-only**: DSH cannot open an archived session directly. They are still searched by default, but each result is marked “Archived” and explains that the session must be unarchived in DSH first; the session open button and all question or paragraph jump actions are removed. Archived hints use a separate notice banner, the “Archived” badge uses a disabled style, and the summary reports how many archived sessions are included. Turn off “Include archived sessions” to leave them out of the global index and results.
 
+The global result summary keeps only the counts — included archived sessions and excluded subagent or archived sessions. The “Change settings” button beside those counts opens this plugin’s settings page directly, and the ⭐ Star link at the bottom of the settings card leads to the [GitHub repository](https://github.com/timefarer/dsh-chat-search).
+
 Background refreshes are silent: they never show “Building the index…” or interrupt the current page.
 Only a cold start (no cache) and the manual “Refresh index” button show progress.
 

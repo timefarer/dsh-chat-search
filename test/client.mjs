@@ -291,7 +291,8 @@ const zh = {
   'global.archived.badge': '已归档',
   'global.archived.hint': '已归档会话不能打开；结果仅供查看',
   'global.archived.notice': '已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。',
-  'global.archived.included': '结果中含 {count} 个已归档会话（只读）',
+  'global.archived.included': '含 {count} 个已归档会话',
+  'global.settingsLink': '修改设置',
   'open': '打开',
   'expandAll': '全部展开',
   'collapseAll': '全部收起',
@@ -312,8 +313,8 @@ const zh = {
   'global.noRecent': '暂无搜索记录',
   'global.timeout': '搜索超时，请重试',
   'global.jumping': '正在打开会话并定位…',
-  'global.coverage.excluded': '已排除 {count} 个子代理会话（可在插件设置中开启「包含子代理会话」）',
-  'global.coverage.excludedArchived': '已排除 {count} 个已归档会话（可在插件设置中开启「包含已归档会话」）',
+  'global.coverage.excluded': '已排除 {count} 个子代理会话',
+  'global.coverage.excludedArchived': '已排除 {count} 个已归档会话',
   'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与搜索',
   'global.coverage.incompleteChars': '字符数达到上限：已索引 {indexed} / {eligible} 个会话，约覆盖 {used} / {budget} 字符',
   'global.coverage.incompleteOther': '语料未完全覆盖：已索引 {indexed} / {eligible} 个会话',
@@ -321,6 +322,8 @@ const zh = {
   'config.includeSubagentsHint': '默认关闭；开启后子代理会话会进入全局索引与结果',
   'config.includeArchived': '包含已归档会话',
   'config.includeArchivedHint': '默认开启；开启后已归档会话仍可被搜索，但结果只能查看、不能打开或跳转；关闭后不进入全局索引与结果',
+  'config.starPrompt': '如果这个插件帮到你了，顺手点一颗 ⭐ Star 吧！',
+  'config.starCta': '行，给你一颗 Star',
   'global.firstIndex': '首次搜索需要建立索引',
 }
 const t = (key, params) => {
@@ -332,6 +335,8 @@ const registrations = []
 let tabDefinition = null
 const openedSessions = []
 const openedTabs = []
+const navigatedBundles = []
+const selectedPanels = []
 const shortcutDefinitions = []
 const services = {
   sidebarRightTabs: {
@@ -355,7 +360,16 @@ const services = {
       openedSessions.push(id)
     },
   },
-  layout: { selectPanel() {} },
+  pluginNavigation: {
+    openBundle(name) {
+      navigatedBundles.push(name)
+    },
+  },
+  layout: {
+    selectPanel(id) {
+      selectedPanels.push(id)
+    },
+  },
   shortcuts: {
     /* Simulates another command already owning Ctrl+Alt+Q. The plugin must not silently move away:
        it registers the command unbound and reports the key as taken. */
@@ -825,6 +839,27 @@ check('plugin settings card registered', configEntry !== undefined)
 if (configEntry !== undefined) {
   const wrapper = configEntry.Component({ view: 'detail' })
   let configTree = await settle('config-card', wrapper.type, wrapper.props)
+  const starLink = findClass(configTree, 'dsh-cfg-star')
+  check(
+    'the settings card links to the repository for a Star',
+    starLink !== null &&
+      starLink.type === 'a' &&
+      starLink.props.href === 'https://github.com/timefarer/dsh-chat-search' &&
+      starLink.props.target === '_blank' &&
+      typeof starLink.props.rel === 'string' &&
+      starLink.props.rel.includes('noopener') &&
+      flatten(starLink).join('').includes('Star'),
+    starLink === null ? 'no star link' : JSON.stringify(flatten(starLink)),
+  )
+  const starRule = /\.dsh-cfg-star\{([^}]*)\}/.exec(code)
+  check(
+    'the Star link uses theme surface, border and text tokens',
+    starRule !== null &&
+      starRule[1].includes('var(--dsw-alias-bg-layer-2)') &&
+      starRule[1].includes('var(--dsw-alias-border-l2)') &&
+      starRule[1].includes('var(--dsw-alias-label-primary)'),
+    starRule === null ? 'no star rule' : starRule[1],
+  )
   const subagentSwitch = () =>
     findAllInClass(configTree, 'dsh-cfg-switch').find((node) => node.props['aria-label'] === '包含子代理会话')
   const archivedSwitch = () =>
@@ -996,10 +1031,34 @@ check(
 )
 check(
   'the page says how many subagent sessions were excluded',
-  pagePlain.includes('已排除 2 个子代理会话（可在插件设置中开启「包含子代理会话」）'),
+  pagePlain.includes('已排除 2 个子代理会话') &&
+    !pagePlain.includes('可在插件设置中开启') &&
+    !pagePlain.includes('（只读）'),
   pageText.slice(0, 600),
 )
 check('the coverage notice is rendered with its own class', findAllInClass(pageTree, 'dsh-cg-coverage').length === 1)
+const coverageSettingsButton = findClass(pageTree, 'dsh-cg-coverage-settings')
+check(
+  'the coverage line offers a settings shortcut',
+  coverageSettingsButton !== null && flatten(coverageSettingsButton).join('').includes('修改设置'),
+  coverageSettingsButton === null ? 'no settings button' : flatten(coverageSettingsButton).join(''),
+)
+if (coverageSettingsButton !== null) coverageSettingsButton.props.onClick()
+check(
+  'the settings shortcut opens this bundle on the Plugins page',
+  navigatedBundles.includes('dsh-chat-search'),
+  JSON.stringify(navigatedBundles),
+)
+/* A host without the plugin manager navigation service falls back to selecting the Plugins panel. */
+const savedPluginNavigation = services.pluginNavigation
+services.pluginNavigation = undefined
+const fallbackNavigated = page.options.inject().openSettings()
+check(
+  'the settings shortcut falls back to the Plugins panel',
+  fallbackNavigated === true && selectedPanels.includes('plugins'),
+  JSON.stringify(selectedPanels),
+)
+services.pluginNavigation = savedPluginNavigation
 check('recent history is hidden while results are shown', findNode(pageTree, 'dsh-cg-recent') === null)
 const findTag = (node, tag) => {
   if (node === null || node === undefined || node === false) return null
@@ -1136,8 +1195,12 @@ check(
 check('the incomplete coverage uses the warning style', findAllInClass(cappedTree, 'dsh-cg-coverage--warn').length === 1)
 check(
   'the coverage notice also names excluded archived sessions',
-  cappedText.includes('已排除 3 个已归档会话（可在插件设置中开启「包含已归档会话」）'),
+  cappedText.includes('已排除 3 个已归档会话') && !cappedText.includes('可在插件设置中开启'),
   cappedText.slice(-500),
+)
+check(
+  'the excluded-archived notice keeps the settings shortcut',
+  findClass(cappedTree, 'dsh-cg-coverage-settings') !== null,
 )
 searchCoverageOverride = null
 
@@ -1161,7 +1224,7 @@ check(
 )
 check(
   'the result explanation counts the archived sessions shown',
-  archivedText.includes('结果中含 1 个已归档会话（只读）'),
+  archivedText.includes('含 1 个已归档会话') && !archivedText.includes('（只读）'),
   archivedText.slice(0, 600),
 )
 check(

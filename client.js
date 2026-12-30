@@ -22,6 +22,10 @@ window.__ModuleLoader__.load({
     const PARAGRAPH_ANCHOR_CHARS = 80
     /** Shown in the UI so a stale client module is visible at a glance; test/build asserts it. */
     const BUILD = 'v1.4.1'
+    /** This bundle's package name: the key its own settings page is registered under. */
+    const PACKAGE_NAME = 'dsh-chat-search'
+    /** Public repository for the settings-card Star link. */
+    const REPO_URL = 'https://github.com/timefarer/dsh-chat-search'
 
     /** Diagnostics are off unless the reader opts in from DevTools. */
     function debugEnabled() {
@@ -221,7 +225,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.archived.badge': '已归档',
       'global.archived.hint': '已归档会话不能打开；结果仅供查看',
       'global.archived.notice': '已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。',
-      'global.archived.included': '结果中含 {count} 个已归档会话（只读）',
+      'global.archived.included': '含 {count} 个已归档会话',
+      'global.settingsLink': '修改设置',
       'open': '打开',
       'expandAll': '全部展开',
       'collapseAll': '全部收起',
@@ -253,8 +258,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.clearRecent': '清除历史',
       'global.noRecent': '暂无搜索记录',
       'global.timeout': '搜索超时，请重试',
-      'global.coverage.excluded': '已排除 {count} 个子代理会话（可在插件设置中开启「包含子代理会话」）',
-      'global.coverage.excludedArchived': '已排除 {count} 个已归档会话（可在插件设置中开启「包含已归档会话」）',
+      'global.coverage.excluded': '已排除 {count} 个子代理会话',
+      'global.coverage.excludedArchived': '已排除 {count} 个已归档会话',
       'global.coverage.incompleteSessions': '会话数达到上限：已索引 {indexed} / {eligible} 个会话，较早的会话未参与搜索',
       'global.coverage.incompleteChars': '字符数达到上限：已索引 {indexed} / {eligible} 个会话，约覆盖 {used} / {budget} 字符',
       'global.coverage.incompleteOther': '语料未完全覆盖：已索引 {indexed} / {eligible} 个会话',
@@ -282,6 +287,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'config.saved': '已保存',
       'config.saving': '正在保存…',
       'config.failed': '保存失败：{message}',
+      'config.starPrompt': '如果这个插件帮到你了，顺手点一颗 ⭐ Star 吧！',
+      'config.starCta': '行，给你一颗 Star',
       'filters.lastDays': '最近 {days} 天',
       'filters.allTime': '不限',
       'filters.custom': '自定义',
@@ -382,7 +389,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.archived.badge': 'Archived',
       'global.archived.hint': 'Archived sessions cannot be opened; these results are read-only',
       'global.archived.notice': 'Archived sessions cannot be opened, so these results are read-only. Unarchive the session in DSH to jump to it.',
-      'global.archived.included': '{count} archived sessions included in these results (read-only)',
+      'global.archived.included': '{count} archived sessions included',
+      'global.settingsLink': 'Change settings',
       'open': 'Open',
       'expandAll': 'Expand all',
       'collapseAll': 'Collapse all',
@@ -414,8 +422,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.clearRecent': 'Clear history',
       'global.noRecent': 'No recent searches',
       'global.timeout': 'Search timed out — try again',
-      'global.coverage.excluded': 'Excluded {count} subagent sessions (turn on “Include subagent sessions” in the plugin settings if needed)',
-      'global.coverage.excludedArchived': 'Excluded {count} archived sessions (turn on “Include archived sessions” in the plugin settings if needed)',
+      'global.coverage.excluded': 'Excluded {count} subagent sessions',
+      'global.coverage.excludedArchived': 'Excluded {count} archived sessions',
       'global.coverage.incompleteSessions': 'Session limit reached: indexed {indexed} of {eligible} sessions; older sessions were not searched',
       'global.coverage.incompleteChars': 'Character limit reached: indexed {indexed} of {eligible} sessions, covering about {used} / {budget} characters',
       'global.coverage.incompleteOther': 'Coverage is incomplete: indexed {indexed} of {eligible} sessions',
@@ -443,6 +451,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'config.saved': 'Saved',
       'config.saving': 'Saving…',
       'config.failed': 'Save failed: {message}',
+      'config.starPrompt': 'If this plugin helps you, a ⭐ Star would be much appreciated!',
+      'config.starCta': 'Give a Star',
       'filters.lastDays': 'Last {days} days',
       'filters.allTime': 'Any time',
       'filters.custom': 'Custom',
@@ -622,6 +632,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cfg-headtext{display:flex;flex-direction:column;gap:3px;min-width:0}',
       '.dsh-cfg-title{font-size:15px;font-weight:600;line-height:1.35}',
       '.dsh-cfg-desc{font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-cfg-star{display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-sizing:border-box;width:100%;padding:9px 12px;border:.5px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);text-decoration:none;font-size:12px;line-height:1.45}',
+      '.dsh-cfg-star:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l3)}',
+      '.dsh-cfg-star:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6ef7));outline-offset:2px}',
+      '.dsh-cfg-star-cta{margin-left:auto;flex:none;color:var(--dsw-alias-brand-primary-new-colorprimary-new-color);font-weight:600;text-decoration:underline;text-underline-offset:2px}',
       '.dsh-cfg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 28px;align-items:start}',
       '.dsh-cfg-col{display:flex;flex-direction:column;gap:10px;min-width:0}',
       '.dsh-cfg-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:40px}',
@@ -734,8 +748,12 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cg-recent-clear{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);opacity:.55;cursor:pointer;transition:color .12s ease,opacity .12s ease,background-color .12s ease}',
       '.dsh-cg-recent-clear:hover{color:var(--dsw-alias-label-primary);opacity:1;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08))}',
       '.dsh-cg-recent-clear svg{width:14px;height:14px}',
-      '.dsh-cg-coverage{margin:2px 0 8px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08));color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
+      '.dsh-cg-coverage{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:2px 0 8px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08));color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
       '.dsh-cg-coverage--warn{background:rgba(255,199,0,.14);color:var(--dsw-alias-label-primary)}',
+      '.dsh-cg-coverage-text{min-width:0}',
+      '.dsh-cg-coverage-settings{flex:none;margin-left:auto;height:24px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer}',
+      '.dsh-cg-coverage-settings:hover{border-color:var(--dsw-alias-brand-primary-new-colorprimary-new-color);color:var(--dsw-alias-brand-primary-new-colorprimary-new-color)}',
+      '.dsh-cg-coverage-settings:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6ef7));outline-offset:2px}',
       '.dsh-csearch-files{display:flex;flex-wrap:wrap;gap:4px}',
       '.dsh-csearch-file{max-width:100%;padding:1px 7px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;color:var(--dsw-alias-label-secondary);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '::highlight(dsh-chat-search){background-color:rgba(255,199,0,.5);color:inherit}',
@@ -2952,6 +2970,35 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
     }
 
     /**
+     * Open this plugin's own settings card on DSH's Plugins page.
+     *
+     * `pluginNavigation` is provided by DSH's built-in plugin manager (0.4.x); when that
+     * service is unavailable the Plugins page itself is selected as a fallback, and a host
+     * without either route simply reports false so the caller never throws.
+     */
+    function openPluginSettings(ctx) {
+      try {
+        const navigation = ctx.get('pluginNavigation')
+        if (navigation !== undefined && navigation !== null && typeof navigation.openBundle === 'function') {
+          navigation.openBundle(PACKAGE_NAME)
+          return true
+        }
+      } catch (error) {
+        console.error('[conversation-search] opening the plugin settings failed', error)
+      }
+      try {
+        const layout = ctx.get('layout')
+        if (layout !== undefined && layout !== null && typeof layout.selectPanel === 'function') {
+          layout.selectPanel('plugins')
+          return true
+        }
+      } catch (error) {
+        console.error('[conversation-search] opening the Plugins page failed', error)
+      }
+      return false
+    }
+
+    /**
      * Bind the two search entries.
      *
      * DSH 0.3.0 registers the file preview's own find action as a FIXED Ctrl/Cmd+F command while
@@ -4131,6 +4178,17 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
             toggle('includeArchived', t('config.includeArchived'), t('config.includeArchivedHint')),
           ),
         ),
+        h(
+          'a',
+          {
+            className: 'dsh-cfg-star',
+            href: REPO_URL,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+          },
+          h('span', { className: 'dsh-cfg-star-prompt' }, t('config.starPrompt')),
+          h('span', { className: 'dsh-cfg-star-cta' }, t('config.starCta')),
+        ),
       )
     }
 
@@ -4947,6 +5005,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       const t = props.t
       const useSessions = props.useSessions
       const openTarget = props.openTarget
+      const openSettings = props.openSettings
       const sessionIndex = useSessions((snapshot) => snapshot.byId)
 
       const [query, setQuery] = useState(() => globalMemory.query)
@@ -5712,6 +5771,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         coverageParts.push(t('global.coverage.excludedArchived', { count: coverage.excludedArchived }))
       }
       const coverageIncomplete = coverage !== null && coverage.incomplete === true
+      /* The counts stay; the "turn this on in the settings" coaching lives behind this button. */
+      const hasArchivedInResults =
+        stats !== null && typeof stats.archivedSessions === 'number' && stats.archivedSessions > 0
+      const hasExcludedSessions =
+        coverage !== null &&
+        ((typeof coverage.excludedSubagents === 'number' && coverage.excludedSubagents > 0) ||
+          (typeof coverage.excludedArchived === 'number' && coverage.excludedArchived > 0))
+      const canChangeExclusions = (hasArchivedInResults || hasExcludedSessions) && typeof openSettings === 'function'
       const queryText = query.trim()
       const resultFiltersMatch =
         result === null ||
@@ -6051,7 +6118,24 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                   className: coverageIncomplete ? 'dsh-cg-coverage dsh-cg-coverage--warn' : 'dsh-cg-coverage',
                   role: 'status',
                 },
-                coverageParts.join(' · '),
+                h('span', { className: 'dsh-cg-coverage-text' }, coverageParts.join(' · ')),
+                canChangeExclusions
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dsh-cg-coverage-settings',
+                        onClick: () => {
+                          try {
+                            openSettings()
+                          } catch (error) {
+                            console.error('[conversation-search] opening the plugin settings failed', error)
+                          }
+                        },
+                      },
+                      t('global.settingsLink'),
+                    )
+                  : null,
               ),
           stats === null || sessions.length === 0 ? null : h('div', { className: 'dsh-cg-legend' }, t('global.legend')),
           firstBuild ? progressBlock : body,
@@ -6248,7 +6332,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                 name: 'main',
                 key: PANEL_ID,
                 locale: NS,
-                inject: () => ({ openTarget: (sessionId, jump, title) => openSearchTarget(ctx, sessionId, jump, title) }),
+                inject: () => ({
+                  openTarget: (sessionId, jump, title) => openSearchTarget(ctx, sessionId, jump, title),
+                  openSettings: () => openPluginSettings(ctx),
+                }),
               },
               GlobalSearchPage,
             ),
@@ -6387,7 +6474,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       ctx.effect(
         () =>
           ctx.slots.inject('plugins.bundle.config', () =>
-            ctx.slots.register({ name: 'plugins.bundle.config', key: 'dsh-chat-search', locale: NS }, (props) =>
+            ctx.slots.register({ name: 'plugins.bundle.config', key: PACKAGE_NAME, locale: NS }, (props) =>
               props !== null && props !== undefined && props.view === 'summary'
                 ? h(
                     'span',
