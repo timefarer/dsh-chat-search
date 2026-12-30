@@ -291,7 +291,7 @@ const zh = {
   'global.archived.hint': '已归档会话不能打开；结果仅供查看',
   'global.archived.notice': '已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。',
   'global.archived.included': '含 {count} 个已归档会话',
-  'global.settingsLink': '修改设置',
+  'global.settingsLink': '设置',
   'open': '打开',
   'expandAll': '全部展开',
   'collapseAll': '全部收起',
@@ -1010,6 +1010,21 @@ check(
   pageInput === null ? 'no input' : String(pageInput.props.placeholder),
 )
 check('subtitle names the four match targets', indexedIdleText.includes('标题、问题、段落与文件名'), indexedIdleText.slice(0, 260))
+const idleSettingsLink = findClass(pageTree, 'dsh-cg-head-settings')
+check(
+  'the page header offers a Settings text link before any search',
+  idleSettingsLink !== null && flatten(idleSettingsLink).join('') === '设置',
+  idleSettingsLink === null ? 'no settings link' : flatten(idleSettingsLink).join(''),
+)
+const headSettingsRule = /\.dsh-cg-head-settings\{([^}]*)\}/.exec(code)
+check(
+  'the Settings link is an underlined themed text button',
+  headSettingsRule !== null &&
+    headSettingsRule[1].includes('text-decoration:underline') &&
+    headSettingsRule[1].includes('background:transparent') &&
+    headSettingsRule[1].includes('var(--dsw-alias-label-secondary)'),
+  headSettingsRule === null ? 'no head settings rule' : headSettingsRule[1],
+)
 /* The Host index is long-lived; remounting the page after a jump must not show the first-build
    workspace again just because this component's state starts empty. */
 const remountTree = renderComponent('page-remount', page.Component, pageProps)
@@ -1036,15 +1051,19 @@ check(
   pageText.slice(0, 600),
 )
 check('the coverage notice is rendered with its own class', findAllInClass(pageTree, 'dsh-cg-coverage').length === 1)
-const coverageSettingsButton = findClass(pageTree, 'dsh-cg-coverage-settings')
 check(
-  'the coverage line offers a settings shortcut',
-  coverageSettingsButton !== null && flatten(coverageSettingsButton).join('').includes('修改设置'),
-  coverageSettingsButton === null ? 'no settings button' : flatten(coverageSettingsButton).join(''),
+  'the coverage line no longer carries a settings button',
+  findClass(pageTree, 'dsh-cg-coverage-settings') === null,
 )
-if (coverageSettingsButton !== null) coverageSettingsButton.props.onClick()
+const headerSettingsLink = findClass(pageTree, 'dsh-cg-head-settings')
 check(
-  'the settings shortcut opens this bundle on the Plugins page',
+  'the page header keeps the Settings link while results are shown',
+  headerSettingsLink !== null && flatten(headerSettingsLink).join('') === '设置',
+  headerSettingsLink === null ? 'no settings link' : flatten(headerSettingsLink).join(''),
+)
+if (headerSettingsLink !== null) headerSettingsLink.props.onClick()
+check(
+  'the settings link opens this bundle on the Plugins page',
   navigatedBundles.includes('dsh-chat-search'),
   JSON.stringify(navigatedBundles),
 )
@@ -1204,8 +1223,8 @@ check(
   cappedText.slice(-500),
 )
 check(
-  'the excluded-archived notice keeps the settings shortcut',
-  findClass(cappedTree, 'dsh-cg-coverage-settings') !== null,
+  'the Settings link stays in the header, not in the coverage notice',
+  findClass(cappedTree, 'dsh-cg-coverage-settings') === null && findClass(cappedTree, 'dsh-cg-head-settings') !== null,
 )
 searchCoverageOverride = null
 

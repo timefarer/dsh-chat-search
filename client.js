@@ -226,7 +226,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.archived.hint': '已归档会话不能打开；结果仅供查看',
       'global.archived.notice': '已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。',
       'global.archived.included': '含 {count} 个已归档会话',
-      'global.settingsLink': '修改设置',
+      'global.settingsLink': '设置',
       'open': '打开',
       'expandAll': '全部展开',
       'collapseAll': '全部收起',
@@ -389,7 +389,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.archived.hint': 'Archived sessions cannot be opened; these results are read-only',
       'global.archived.notice': 'Archived sessions cannot be opened, so these results are read-only. Unarchive the session in DSH to jump to it.',
       'global.archived.included': '{count} archived sessions included',
-      'global.settingsLink': 'Change settings',
+      'global.settingsLink': 'Settings',
       'open': 'Open',
       'expandAll': 'Expand all',
       'collapseAll': 'Collapse all',
@@ -514,6 +514,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cg-page{display:flex;flex-direction:column;flex:1 1 auto;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size-secondary,13px)}',
       '.dsh-cg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex:none;width:100%;max-width:1080px;margin:0 auto;padding:28px 32px 0;box-sizing:border-box}',
       '.dsh-cg-head-text{min-width:0}',
+      '.dsh-cg-head-settings{flex:none;align-self:flex-start;padding:4px 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1.4;text-decoration:underline;text-underline-offset:2px;cursor:pointer}',
+      '.dsh-cg-head-settings:hover:not(:disabled){color:var(--dsw-alias-brand-primary-new-colorprimary-new-color);background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dsh-cg-head-settings:disabled{opacity:.45;cursor:default}',
+      '.dsh-cg-head-settings:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6ef7));outline-offset:2px}',
       '.dsh-cg-title{margin:0;font-size:calc(var(--dsh-content-font-size,14px) + 7px);font-weight:600;line-height:1.3}',
       '.dsh-cg-sub{margin:8px 0 0;color:var(--dsw-alias-label-secondary);line-height:1.6}',
       '.dsh-cg-bar{flex:none;display:flex;flex-direction:column;gap:10px;width:100%;max-width:1080px;margin:0 auto;padding:16px 32px 12px;box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l1)}',
@@ -745,12 +749,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cg-recent-clear{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);opacity:.55;cursor:pointer;transition:color .12s ease,opacity .12s ease,background-color .12s ease}',
       '.dsh-cg-recent-clear:hover{color:var(--dsw-alias-label-primary);opacity:1;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08))}',
       '.dsh-cg-recent-clear svg{width:14px;height:14px}',
-      '.dsh-cg-coverage{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:2px 0 8px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08));color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
+      '.dsh-cg-coverage{margin:2px 0 8px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08));color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.6}',
       '.dsh-cg-coverage--warn{background:rgba(255,199,0,.14);color:var(--dsw-alias-label-primary)}',
-      '.dsh-cg-coverage-text{min-width:0}',
-      '.dsh-cg-coverage-settings{flex:none;margin-left:auto;height:24px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer}',
-      '.dsh-cg-coverage-settings:hover{border-color:var(--dsw-alias-brand-primary-new-colorprimary-new-color);color:var(--dsw-alias-brand-primary-new-colorprimary-new-color)}',
-      '.dsh-cg-coverage-settings:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6ef7));outline-offset:2px}',
       '.dsh-csearch-files{display:flex;flex-wrap:wrap;gap:4px}',
       '.dsh-csearch-file{max-width:100%;padding:1px 7px;border:.5px solid var(--dsw-alias-border-l1);border-radius:999px;color:var(--dsw-alias-label-secondary);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '::highlight(dsh-chat-search){background-color:rgba(255,199,0,.5);color:inherit}',
@@ -5768,14 +5768,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         coverageParts.push(t('global.coverage.excludedArchived', { count: coverage.excludedArchived }))
       }
       const coverageIncomplete = coverage !== null && coverage.incomplete === true
-      /* The counts stay; the "turn this on in the settings" coaching lives behind this button. */
-      const hasArchivedInResults =
-        stats !== null && typeof stats.archivedSessions === 'number' && stats.archivedSessions > 0
-      const hasExcludedSessions =
-        coverage !== null &&
-        ((typeof coverage.excludedSubagents === 'number' && coverage.excludedSubagents > 0) ||
-          (typeof coverage.excludedArchived === 'number' && coverage.excludedArchived > 0))
-      const canChangeExclusions = (hasArchivedInResults || hasExcludedSessions) && typeof openSettings === 'function'
       const queryText = query.trim()
       const resultFiltersMatch =
         result === null ||
@@ -5919,6 +5911,24 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
             h('h1', { className: 'dsh-cg-title' }, t('global.title'), h('span', { className: 'dsh-cg-build' }, BUILD)),
             h('p', { className: 'dsh-cg-sub' }, t('global.subtitle')),
           ),
+          typeof openSettings === 'function'
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dsh-cg-head-settings',
+                  disabled: jumpLocked,
+                  onClick: () => {
+                    try {
+                      openSettings()
+                    } catch (error) {
+                      console.error('[conversation-search] opening the plugin settings failed', error)
+                    }
+                  },
+                },
+                t('global.settingsLink'),
+              )
+            : null,
         ),
         firstBuild
           ? null
@@ -6115,24 +6125,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
                   className: coverageIncomplete ? 'dsh-cg-coverage dsh-cg-coverage--warn' : 'dsh-cg-coverage',
                   role: 'status',
                 },
-                h('span', { className: 'dsh-cg-coverage-text' }, coverageParts.join(' · ')),
-                canChangeExclusions
-                  ? h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'dsh-cg-coverage-settings',
-                        onClick: () => {
-                          try {
-                            openSettings()
-                          } catch (error) {
-                            console.error('[conversation-search] opening the plugin settings failed', error)
-                          }
-                        },
-                      },
-                      t('global.settingsLink'),
-                    )
-                  : null,
+                coverageParts.join(' · '),
               ),
           firstBuild ? progressBlock : body,
         ),
