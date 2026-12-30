@@ -514,10 +514,6 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cg-page{display:flex;flex-direction:column;flex:1 1 auto;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size-secondary,13px)}',
       '.dsh-cg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex:none;width:100%;max-width:1080px;margin:0 auto;padding:28px 32px 0;box-sizing:border-box}',
       '.dsh-cg-head-text{min-width:0}',
-      '.dsh-cg-head-settings{flex:none;align-self:flex-start;padding:4px 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1.4;text-decoration:underline;text-underline-offset:2px;cursor:pointer}',
-      '.dsh-cg-head-settings:hover:not(:disabled){color:var(--dsw-alias-brand-primary-new-colorprimary-new-color);background:var(--dsw-alias-interactive-bg-hover)}',
-      '.dsh-cg-head-settings:disabled{opacity:.45;cursor:default}',
-      '.dsh-cg-head-settings:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6ef7));outline-offset:2px}',
       '.dsh-cg-title{margin:0;font-size:calc(var(--dsh-content-font-size,14px) + 7px);font-weight:600;line-height:1.3}',
       '.dsh-cg-sub{margin:8px 0 0;color:var(--dsw-alias-label-secondary);line-height:1.6}',
       '.dsh-cg-bar{flex:none;display:flex;flex-direction:column;gap:10px;width:100%;max-width:1080px;margin:0 auto;padding:16px 32px 12px;box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l1)}',
@@ -738,6 +734,10 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cg-snippet mark.dsh-csearch-hitmark{cursor:pointer;transition:background-color .12s ease,box-shadow .12s ease}',
       '.dsh-cg-snippet mark.dsh-csearch-hitmark:hover{background:rgba(255,199,0,.65);box-shadow:0 0 0 1px rgba(180,120,0,.3)}',
       '.dsh-cg-build{margin-left:8px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:400;vertical-align:middle}',
+      '.dsh-cg-build-link{appearance:none;background:transparent;font-family:inherit;font-size:11px;font-weight:400;line-height:1.4;cursor:pointer}',
+      '.dsh-cg-build-link:hover:not(:disabled){border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}',
+      '.dsh-cg-build-link:disabled{opacity:.55;cursor:default}',
+      '.dsh-cg-build-link:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6ef7));outline-offset:2px}',
       '.dsh-csearch-build{margin-top:6px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:10px;align-self:center}',
       '.dsh-cg-recent{display:flex;align-items:center;gap:8px;min-width:0;min-height:24px;margin:8px 2px 2px;text-align:left}',
       '.dsh-cg-recent-label{flex:none;color:var(--dsw-alias-label-secondary);font-size:12px}',
@@ -5908,27 +5908,33 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
           h(
             'div',
             { className: 'dsh-cg-head-text' },
-            h('h1', { className: 'dsh-cg-title' }, t('global.title'), h('span', { className: 'dsh-cg-build' }, BUILD)),
+            h(
+              'h1',
+              { className: 'dsh-cg-title' },
+              t('global.title'),
+              typeof openSettings === 'function'
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dsh-cg-build dsh-cg-build-link',
+                      disabled: jumpLocked,
+                      title: t('global.settingsLink'),
+                      'aria-label': t('global.settingsLink'),
+                      onClick: () => {
+                        try {
+                          openSettings()
+                        } catch (error) {
+                          console.error('[conversation-search] opening the plugin settings failed', error)
+                        }
+                      },
+                    },
+                    BUILD,
+                  )
+                : h('span', { className: 'dsh-cg-build' }, BUILD),
+            ),
             h('p', { className: 'dsh-cg-sub' }, t('global.subtitle')),
           ),
-          typeof openSettings === 'function'
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'dsh-cg-head-settings',
-                  disabled: jumpLocked,
-                  onClick: () => {
-                    try {
-                      openSettings()
-                    } catch (error) {
-                      console.error('[conversation-search] opening the plugin settings failed', error)
-                    }
-                  },
-                },
-                t('global.settingsLink'),
-              )
-            : null,
         ),
         firstBuild
           ? null

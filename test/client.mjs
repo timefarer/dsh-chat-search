@@ -1010,20 +1010,29 @@ check(
   pageInput === null ? 'no input' : String(pageInput.props.placeholder),
 )
 check('subtitle names the four match targets', indexedIdleText.includes('标题、问题、段落与文件名'), indexedIdleText.slice(0, 260))
-const idleSettingsLink = findClass(pageTree, 'dsh-cg-head-settings')
+const idleVersionButton = findClass(pageTree, 'dsh-cg-build-link')
 check(
-  'the page header offers a Settings text link before any search',
-  idleSettingsLink !== null && flatten(idleSettingsLink).join('') === '设置',
-  idleSettingsLink === null ? 'no settings link' : flatten(idleSettingsLink).join(''),
+  'the version badge beside the title is the Settings button before any search',
+  idleVersionButton !== null &&
+    idleVersionButton.type === 'button' &&
+    flatten(idleVersionButton).join('') === 'v1.4.1' &&
+    idleVersionButton.props['aria-label'] === '设置' &&
+    idleVersionButton.props.title === '设置',
+  idleVersionButton === null ? 'no version button' : JSON.stringify(idleVersionButton.props),
 )
-const headSettingsRule = /\.dsh-cg-head-settings\{([^}]*)\}/.exec(code)
+const buildLinkRule = /\.dsh-cg-build-link\{([^}]*)\}/.exec(code)
 check(
-  'the Settings link is an underlined themed text button',
-  headSettingsRule !== null &&
-    headSettingsRule[1].includes('text-decoration:underline') &&
-    headSettingsRule[1].includes('background:transparent') &&
-    headSettingsRule[1].includes('var(--dsw-alias-label-secondary)'),
-  headSettingsRule === null ? 'no head settings rule' : headSettingsRule[1],
+  'the version Settings button keeps the subtle version badge look',
+  buildLinkRule !== null &&
+    buildLinkRule[1].includes('background:transparent') &&
+    buildLinkRule[1].includes('font-size:11px') &&
+    buildLinkRule[1].includes('cursor:pointer') &&
+    /\.dsh-cg-build\{[^}]*border:\.5px solid var\(--dsw-alias-border-l1\)/.test(code),
+  buildLinkRule === null ? 'no build link rule' : buildLinkRule[1],
+)
+check(
+  'no extra settings control or icon clutters the page header',
+  !code.includes('.dsh-cg-head-settings') && !code.includes('function IconSettings'),
 )
 /* The Host index is long-lived; remounting the page after a jump must not show the first-build
    workspace again just because this component's state starts empty. */
@@ -1055,15 +1064,18 @@ check(
   'the coverage line no longer carries a settings button',
   findClass(pageTree, 'dsh-cg-coverage-settings') === null,
 )
-const headerSettingsLink = findClass(pageTree, 'dsh-cg-head-settings')
+const versionSettingsButton = findClass(pageTree, 'dsh-cg-build-link')
 check(
-  'the page header keeps the Settings link while results are shown',
-  headerSettingsLink !== null && flatten(headerSettingsLink).join('') === '设置',
-  headerSettingsLink === null ? 'no settings link' : flatten(headerSettingsLink).join(''),
+  'the version badge stays the Settings button while results are shown',
+  versionSettingsButton !== null &&
+    versionSettingsButton.type === 'button' &&
+    flatten(versionSettingsButton).join('') === 'v1.4.1' &&
+    versionSettingsButton.props['aria-label'] === '设置',
+  versionSettingsButton === null ? 'no version button' : JSON.stringify(versionSettingsButton.props),
 )
-if (headerSettingsLink !== null) headerSettingsLink.props.onClick()
+if (versionSettingsButton !== null) versionSettingsButton.props.onClick()
 check(
-  'the settings link opens this bundle on the Plugins page',
+  'the version button opens this bundle on the Plugins page',
   navigatedBundles.includes('dsh-chat-search'),
   JSON.stringify(navigatedBundles),
 )
@@ -1223,8 +1235,8 @@ check(
   cappedText.slice(-500),
 )
 check(
-  'the Settings link stays in the header, not in the coverage notice',
-  findClass(cappedTree, 'dsh-cg-coverage-settings') === null && findClass(cappedTree, 'dsh-cg-head-settings') !== null,
+  'the version Settings button stays in the title, not in the coverage notice',
+  findClass(cappedTree, 'dsh-cg-coverage-settings') === null && findClass(cappedTree, 'dsh-cg-build-link') !== null,
 )
 searchCoverageOverride = null
 
