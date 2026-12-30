@@ -16,7 +16,19 @@ const file = path.join(here, '..', 'client.js')
 const code = fs.readFileSync(file, 'utf8')
 
 let moduleDef = null
-globalThis.window = { __ModuleLoader__: { load: (def) => { moduleDef = def } } }
+const storageData = new Map()
+globalThis.window = {
+  __ModuleLoader__: { load: (def) => { moduleDef = def } },
+  localStorage: {
+    getItem: (key) => (storageData.has(key) ? storageData.get(key) : null),
+    setItem: (key, value) => {
+      storageData.set(key, String(value))
+    },
+    removeItem: (key) => {
+      storageData.delete(key)
+    },
+  },
+}
 new Function('window', code)(globalThis.window)
 
 // #region minimal DOM ----------------------------------------------------------
@@ -292,6 +304,8 @@ const zh = {
   'global.archived.notice': '已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。',
   'global.archived.included': '含 {count} 个已归档会话',
   'global.settingsLink': '设置',
+  'global.settingsHint': '点击版本号打开设置',
+  'global.settingsHintClose': '关闭提示',
   'open': '打开',
   'expandAll': '全部展开',
   'collapseAll': '全部收起',
@@ -1020,6 +1034,47 @@ check(
     idleVersionButton.props.title === '设置',
   idleVersionButton === null ? 'no version button' : JSON.stringify(idleVersionButton.props),
 )
+const idleVersionChildren =
+  idleVersionButton === null
+    ? []
+    : Array.isArray(idleVersionButton.props.children)
+      ? idleVersionButton.props.children
+      : [idleVersionButton.props.children]
+check(
+  'the version button carries a small chevron as a clickable cue',
+  idleVersionChildren.some((child) => child !== null && child !== undefined && child.props && child.props.className === 'dsh-cg-build-caret'),
+  JSON.stringify(idleVersionChildren.map((child) => (child && child.props ? child.props.className : typeof child))),
+)
+check(
+  'the version button brightens its surface on hover',
+  /\.dsh-cg-build-link:hover:not\(:disabled\)\{[^}]*background:var\(--dsw-alias-interactive-bg-hover\)/.test(code),
+)
+const firstVisitHint = findClass(pageTree, 'dsh-cg-build-hint')
+check(
+  'a first-visit hint explains the version button opens settings',
+  firstVisitHint !== null && flatten(firstVisitHint).join('').includes('点击版本号打开设置'),
+  firstVisitHint === null ? 'no hint' : flatten(firstVisitHint).join('|'),
+)
+const firstVisitHintWrap = findClass(pageTree, 'dsh-cg-build-wrap')
+check(
+  'the first-visit hint marks the version button as animated',
+  firstVisitHintWrap !== null && firstVisitHintWrap.props['data-hint'] === 'true',
+  firstVisitHintWrap === null ? 'no hint wrapper' : String(firstVisitHintWrap.props['data-hint']),
+)
+const firstVisitHintClose = findClass(pageTree, 'dsh-cg-build-hint-close')
+check(
+  'the first-visit hint offers a close control',
+  firstVisitHintClose !== null &&
+    firstVisitHintClose.props['aria-label'] === '关闭提示' &&
+    firstVisitHintClose.props.title === '关闭提示',
+  firstVisitHintClose === null ? 'no close control' : JSON.stringify(firstVisitHintClose.props),
+)
+check(
+  'the first-visit hint has a pulse and bob animation that respects reduced motion',
+  /@keyframes dsh-cg-build-pulse/.test(code) &&
+    /@keyframes dsh-cg-hint-bob/.test(code) &&
+    /@media \(prefers-reduced-motion: reduce\)\{\.dsh-cg-build-wrap\[data-hint="true"\] \.dsh-cg-build-link,\.dsh-cg-build-hint\{animation:none/.test(code),
+)
 const buildLinkRule = /\.dsh-cg-build-link\{([^}]*)\}/.exec(code)
 check(
   'the version Settings button keeps the subtle version badge look',
@@ -1079,6 +1134,13 @@ check(
   navigatedBundles.includes('dsh-chat-search'),
   JSON.stringify(navigatedBundles),
 )
+pageTree = await settle('page', page.Component, pageProps)
+check(
+  'opening settings from the version button dismisses the hint',
+  findClass(pageTree, 'dsh-cg-build-hint') === null &&
+    storageData.get('dsh-chat-search.settingsHintDismissed') === '1',
+  findClass(pageTree, 'dsh-cg-build-hint') === null ? 'hint hidden' : 'hint still visible',
+)
 /* A host without the plugin manager navigation service falls back to selecting the Plugins panel. */
 const savedPluginNavigation = services.pluginNavigation
 services.pluginNavigation = undefined
@@ -1089,6 +1151,24 @@ check(
   JSON.stringify(selectedPanels),
 )
 services.pluginNavigation = savedPluginNavigation
+/* A fresh visit after the stored flag is cleared shows the hint once more, and closing it is remembered. */
+storageData.delete('dsh-chat-search.settingsHintDismissed')
+let hintCloseTree = await settle('page-hint-close', page.Component, pageProps)
+const freshHintClose = findClass(hintCloseTree, 'dsh-cg-build-hint-close')
+check(
+  'a later first visit still shows the hint until it is dismissed',
+  findClass(hintCloseTree, 'dsh-cg-build-hint') !== null && freshHintClose !== null,
+)
+if (freshHintClose !== null) freshHintClose.props.onClick()
+hintCloseTree = await settle('page-hint-close', page.Component, pageProps)
+check(
+  'dismissing the hint hides it and remembers the choice',
+  findClass(hintCloseTree, 'dsh-cg-build-hint') === null &&
+    storageData.get('dsh-chat-search.settingsHintDismissed') === '1',
+  findClass(hintCloseTree, 'dsh-cg-build-hint') === null ? 'hint hidden' : 'hint still visible',
+)
+const hintGoneTree = await settle('page-hint-gone', page.Component, pageProps)
+check('a dismissed hint never appears again', findClass(hintGoneTree, 'dsh-cg-build-hint') === null)
 check('recent history is hidden while results are shown', findNode(pageTree, 'dsh-cg-recent') === null)
 const findTag = (node, tag) => {
   if (node === null || node === undefined || node === false) return null

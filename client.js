@@ -38,6 +38,26 @@ window.__ModuleLoader__.load({
       console.debug(`[dsh-chat-search] ${message}`, detail)
     }
 
+    /** One-time first-visit hint for the version-as-settings entry. */
+    const SETTINGS_HINT_KEY = 'dsh-chat-search.settingsHintDismissed'
+
+    function settingsHintDismissed() {
+      try {
+        return window.localStorage.getItem(SETTINGS_HINT_KEY) === '1'
+      } catch (error) {
+        /* Storage unavailable: show the hint again on the next visit. */
+        return false
+      }
+    }
+
+    function dismissSettingsHint() {
+      try {
+        window.localStorage.setItem(SETTINGS_HINT_KEY, '1')
+      } catch (error) {
+        /* No storage: the hint stays hidden for this visit and returns on the next one. */
+      }
+    }
+
     /**
      * Dev-only probe, so a report can say what the browser actually sees instead of guessing:
      * `__dshChatSearchProbe()` in DevTools returns the build, whether this build's CSS is loaded,
@@ -227,6 +247,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.archived.notice': '已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。',
       'global.archived.included': '含 {count} 个已归档会话',
       'global.settingsLink': '设置',
+      'global.settingsHint': '点击版本号打开设置',
+      'global.settingsHintClose': '关闭提示',
       'open': '打开',
       'expandAll': '全部展开',
       'collapseAll': '全部收起',
@@ -390,6 +412,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       'global.archived.notice': 'Archived sessions cannot be opened, so these results are read-only. Unarchive the session in DSH to jump to it.',
       'global.archived.included': '{count} archived sessions included',
       'global.settingsLink': 'Settings',
+      'global.settingsHint': 'Click the version to open settings',
+      'global.settingsHintClose': 'Dismiss',
       'open': 'Open',
       'expandAll': 'Expand all',
       'collapseAll': 'Collapse all',
@@ -515,6 +539,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex:none;width:100%;max-width:1080px;margin:0 auto;padding:28px 32px 0;box-sizing:border-box}',
       '.dsh-cg-head-text{min-width:0}',
       '.dsh-cg-title{margin:0;font-size:calc(var(--dsh-content-font-size,14px) + 7px);font-weight:600;line-height:1.3}',
+      '.dsh-cg-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.dsh-cg-title-row>.dsh-cg-build,.dsh-cg-build-wrap .dsh-cg-build{margin-left:0}',
       '.dsh-cg-sub{margin:8px 0 0;color:var(--dsw-alias-label-secondary);line-height:1.6}',
       '.dsh-cg-bar{flex:none;display:flex;flex-direction:column;gap:10px;width:100%;max-width:1080px;margin:0 auto;padding:16px 32px 12px;box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l1)}',
       '.dsh-cg-row{display:flex;align-items:center;gap:8px}',
@@ -734,10 +760,24 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cg-snippet mark.dsh-csearch-hitmark{cursor:pointer;transition:background-color .12s ease,box-shadow .12s ease}',
       '.dsh-cg-snippet mark.dsh-csearch-hitmark:hover{background:rgba(255,199,0,.65);box-shadow:0 0 0 1px rgba(180,120,0,.3)}',
       '.dsh-cg-build{margin-left:8px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:400;vertical-align:middle}',
-      '.dsh-cg-build-link{appearance:none;background:transparent;font-family:inherit;font-size:11px;font-weight:400;line-height:1.4;cursor:pointer}',
-      '.dsh-cg-build-link:hover:not(:disabled){border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}',
+      '.dsh-cg-build-wrap{position:relative;display:inline-flex;align-items:center}',
+      '.dsh-cg-build-link{appearance:none;display:inline-flex;align-items:center;gap:2px;background:transparent;font-family:inherit;font-size:11px;font-weight:400;line-height:1.4;cursor:pointer;transition:border-color .12s ease,color .12s ease,background-color .12s ease}',
+      '.dsh-cg-build-link:hover:not(:disabled){border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
       '.dsh-cg-build-link:disabled{opacity:.55;cursor:default}',
       '.dsh-cg-build-link:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6ef7));outline-offset:2px}',
+      '.dsh-cg-build-caret{flex:none;width:9px;height:9px;color:currentColor;opacity:.65}',
+      '.dsh-cg-build-wrap[data-hint="true"] .dsh-cg-build-link{animation:dsh-cg-build-pulse 1.9s ease-out infinite}',
+      '.dsh-cg-build-hint{position:absolute;left:calc(100% + 10px);top:50%;z-index:30;display:inline-flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;max-width:240px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 6px 18px rgba(0,0,0,.14);font-size:12px;line-height:1.4;animation:dsh-cg-hint-in .22s ease-out both,dsh-cg-hint-bob 2.2s ease-in-out .4s infinite}',
+      '.dsh-cg-build-hint::before{content:"";position:absolute;left:-5px;top:50%;width:8px;height:8px;margin-top:-4px;background:var(--dsw-alias-bg-layer-1);border-left:1px solid var(--dsw-alias-border-l2);border-bottom:1px solid var(--dsw-alias-border-l2);transform:rotate(45deg)}',
+      '.dsh-cg-build-hint-text{min-width:0}',
+      '.dsh-cg-build-hint-close{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.dsh-cg-build-hint-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.dsh-cg-build-hint-close:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6ef7));outline-offset:2px}',
+      '.dsh-cg-build-hint-close svg{width:11px;height:11px}',
+      '@keyframes dsh-cg-build-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--dsw-alias-brand-primary-new-colorprimary-new-color) 45%,transparent)}70%,100%{box-shadow:0 0 0 6px transparent}}',
+      '@keyframes dsh-cg-hint-in{from{opacity:0}to{opacity:1}}',
+      '@keyframes dsh-cg-hint-bob{0%,100%{transform:translateY(-50%)}50%{transform:translateY(calc(-50% - 2px))}}',
+      '@media (prefers-reduced-motion: reduce){.dsh-cg-build-wrap[data-hint="true"] .dsh-cg-build-link,.dsh-cg-build-hint{animation:none;transform:translateY(-50%)}}',
       '.dsh-csearch-build{margin-top:6px;padding:1px 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font-size:10px;align-self:center}',
       '.dsh-cg-recent{display:flex;align-items:center;gap:8px;min-width:0;min-height:24px;margin:8px 2px 2px;text-align:left}',
       '.dsh-cg-recent-label{flex:none;color:var(--dsw-alias-label-secondary);font-size:12px}',
@@ -5004,6 +5044,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       const openTarget = props.openTarget
       const openSettings = props.openSettings
       const sessionIndex = useSessions((snapshot) => snapshot.byId)
+      /* First-visit coach mark for the version-as-settings entry; once dismissed it stays gone. */
+      const [settingsHintOpen, setSettingsHintOpen] = useState(
+        () => typeof openSettings === 'function' && !settingsHintDismissed(),
+      )
+      const closeSettingsHint = useCallback(() => {
+        setSettingsHintOpen(false)
+        dismissSettingsHint()
+      }, [])
 
       const [query, setQuery] = useState(() => globalMemory.query)
       const [composing, setComposing] = useState(false)
@@ -5909,27 +5957,52 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
             'div',
             { className: 'dsh-cg-head-text' },
             h(
-              'h1',
-              { className: 'dsh-cg-title' },
-              t('global.title'),
+              'div',
+              { className: 'dsh-cg-title-row' },
+              h('h1', { className: 'dsh-cg-title' }, t('global.title')),
               typeof openSettings === 'function'
                 ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'dsh-cg-build dsh-cg-build-link',
-                      disabled: jumpLocked,
-                      title: t('global.settingsLink'),
-                      'aria-label': t('global.settingsLink'),
-                      onClick: () => {
-                        try {
-                          openSettings()
-                        } catch (error) {
-                          console.error('[conversation-search] opening the plugin settings failed', error)
-                        }
+                    'span',
+                    { className: 'dsh-cg-build-wrap', 'data-hint': settingsHintOpen ? 'true' : 'false' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dsh-cg-build dsh-cg-build-link',
+                        disabled: jumpLocked,
+                        title: t('global.settingsLink'),
+                        'aria-label': t('global.settingsLink'),
+                        'aria-describedby': settingsHintOpen ? 'dsh-cg-build-hint' : undefined,
+                        onClick: () => {
+                          if (settingsHintOpen) closeSettingsHint()
+                          try {
+                            openSettings()
+                          } catch (error) {
+                            console.error('[conversation-search] opening the plugin settings failed', error)
+                          }
+                        },
                       },
-                    },
-                    BUILD,
+                      BUILD,
+                      h(IconCaret, { className: 'dsh-cg-build-caret' }),
+                    ),
+                    settingsHintOpen
+                      ? h(
+                          'span',
+                          { id: 'dsh-cg-build-hint', className: 'dsh-cg-build-hint', role: 'note' },
+                          h('span', { className: 'dsh-cg-build-hint-text' }, t('global.settingsHint')),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'dsh-cg-build-hint-close',
+                              title: t('global.settingsHintClose'),
+                              'aria-label': t('global.settingsHintClose'),
+                              onClick: closeSettingsHint,
+                            },
+                            h(IconClose, null),
+                          ),
+                        )
+                      : null,
                   )
                 : h('span', { className: 'dsh-cg-build' }, BUILD),
             ),
