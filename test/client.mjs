@@ -273,7 +273,6 @@ const zh = {
   'jump.hint': '正在定位并高亮命中内容',
   'jump.label': '跳转',
   'jump.paraHint': '跳到这一段并高亮命中内容',
-  'global.legend': '▾ 展开 / 收起 　 ↗ 点击跳到该段落并高亮',
   'global.refreshing': '正在重建索引…',
   'expand': '展开',
   'collapse': '收起',
@@ -1088,7 +1087,13 @@ check('stats line shown', pageText.includes('1 个会话 · 1 个问题 · 1 个
 check('file row is labelled', pageText.includes('文件'), pageText.slice(0, 400))
 check('refresh control shown', pageText.includes('刷新索引'))
 check('active scope hint shown', pageText.includes('任一命中'))
-check('the legend explains expand vs jump', pageText.includes('↗ 点击跳到该段落'), pageText.slice(0, 400))
+check(
+  'the global results no longer carry a legend line',
+  findNode(pageTree, 'dsh-cg-legend') === null &&
+    !pagePlain.includes('点击段落即可跳转并高亮') &&
+    !pagePlain.includes('↗ 点击跳到该段落'),
+  pageText.slice(0, 400),
+)
 check('paragraph rows advertise the jump', findAll(pageTree, 'dsh-cg-go').length > 0)
 
 const sessionTitle = findNode(pageTree, 'dsh-cg-session-title')
