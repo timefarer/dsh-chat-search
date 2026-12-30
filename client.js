@@ -40,10 +40,12 @@ window.__ModuleLoader__.load({
 
     /** One-time first-visit hint for the version-as-settings entry. */
     const SETTINGS_HINT_KEY = 'dsh-chat-search.settingsHintDismissed'
+    /** Bump when the hint changes so existing users see the refreshed guide once more. */
+    const SETTINGS_HINT_REVISION = '2'
 
     function settingsHintDismissed() {
       try {
-        return window.localStorage.getItem(SETTINGS_HINT_KEY) === '1'
+        return window.localStorage.getItem(SETTINGS_HINT_KEY) === SETTINGS_HINT_REVISION
       } catch (error) {
         /* Storage unavailable: show the hint again on the next visit. */
         return false
@@ -52,7 +54,7 @@ window.__ModuleLoader__.load({
 
     function dismissSettingsHint() {
       try {
-        window.localStorage.setItem(SETTINGS_HINT_KEY, '1')
+        window.localStorage.setItem(SETTINGS_HINT_KEY, SETTINGS_HINT_REVISION)
       } catch (error) {
         /* No storage: the hint stays hidden for this visit and returns on the next one. */
       }

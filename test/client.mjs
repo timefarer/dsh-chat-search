@@ -1146,7 +1146,7 @@ pageTree = await settle('page', page.Component, pageProps)
 check(
   'opening settings from the version button dismisses the hint',
   findClass(pageTree, 'dsh-cg-build-hint') === null &&
-    storageData.get('dsh-chat-search.settingsHintDismissed') === '1',
+    storageData.get('dsh-chat-search.settingsHintDismissed') === '2',
   findClass(pageTree, 'dsh-cg-build-hint') === null ? 'hint hidden' : 'hint still visible',
 )
 /* A host without the plugin manager navigation service falls back to selecting the Plugins panel. */
@@ -1159,6 +1159,13 @@ check(
   JSON.stringify(selectedPanels),
 )
 services.pluginNavigation = savedPluginNavigation
+/* A flag written by the previous hint revision no longer suppresses the refreshed guide. */
+storageData.set('dsh-chat-search.settingsHintDismissed', '1')
+const refreshedHintTree = await settle('page-hint-refresh', page.Component, pageProps)
+check(
+  'an older dismissal flag no longer hides the refreshed hint',
+  findClass(refreshedHintTree, 'dsh-cg-build-hint') !== null,
+)
 /* A fresh visit after the stored flag is cleared shows the hint once more, and closing it is remembered. */
 storageData.delete('dsh-chat-search.settingsHintDismissed')
 let hintCloseTree = await settle('page-hint-close', page.Component, pageProps)
@@ -1172,7 +1179,7 @@ hintCloseTree = await settle('page-hint-close', page.Component, pageProps)
 check(
   'dismissing the hint hides it and remembers the choice',
   findClass(hintCloseTree, 'dsh-cg-build-hint') === null &&
-    storageData.get('dsh-chat-search.settingsHintDismissed') === '1',
+    storageData.get('dsh-chat-search.settingsHintDismissed') === '2',
   findClass(hintCloseTree, 'dsh-cg-build-hint') === null ? 'hint hidden' : 'hint still visible',
 )
 const hintGoneTree = await settle('page-hint-gone', page.Component, pageProps)
