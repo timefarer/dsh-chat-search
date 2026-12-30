@@ -743,6 +743,49 @@ if (
   console.error('FAIL: settings controls do not replace their border with the DSH blue focus colour')
   process.exit(1)
 }
+/* brand-primary flips between near-black and near-white with the theme: it is a foreground,
+   never a fill or accent. Theme-dependent fills and focus rings must use their own tokens. */
+if (/var\(--dsw-alias-brand-primary\)/.test(code)) {
+  console.error('FAIL: a theme-inverting brand-primary token is still used as a fill or accent')
+  process.exit(1)
+}
+if (code.includes('--dsw-alias-bg-layer-4')) {
+  console.error('FAIL: the settings switch still prefixes a surface token the theme does not define')
+  process.exit(1)
+}
+if (!/outline:var\(--dsw-focus-ring-width,2px\) solid var\(--dsw-focus-ring-color,var\(--dsw-alias-brand-primary-new-colorprimary-new-color\)\)/.test(code)) {
+  console.error('FAIL: focus outlines do not read the DSH focus ring colour')
+  process.exit(1)
+}
+const cfgSaveRule = /\.dsh-cfg-save\{([^}]*)\}/.exec(code)
+if (
+  cfgSaveRule === null ||
+  !cfgSaveRule[1].includes('background:var(--dsw-alias-button-info-fill)') ||
+  !cfgSaveRule[1].includes('color:var(--dsw-alias-label-on-color)') ||
+  !/\.dsh-cfg-save:hover:not\(:disabled\)\{background:var\(--dsw-alias-button-info-hover\)\}/.test(code)
+) {
+  console.error('FAIL: the settings save button does not pair an info fill with its on-color foreground')
+  process.exit(1)
+}
+const cfgSwitchRule = /\.dsh-cfg-switch\{([^}]*)\}/.exec(code)
+const cfgKnobRule = /\.dsh-cfg-switch-knob\{([^}]*)\}/.exec(code)
+const cfgKnobOnRule = /\.dsh-cfg-switch--on \.dsh-cfg-switch-knob\{([^}]*)\}/.exec(code)
+if (
+  cfgSwitchRule === null ||
+  !cfgSwitchRule[1].includes('background:var(--dsw-alias-border-l3)') ||
+  !/\.dsh-cfg-switch--on\{background:var\(--dsw-alias-brand-primary-new-colorprimary-new-color\)\}/.test(code) ||
+  cfgKnobRule === null ||
+  !cfgKnobRule[1].includes('background:var(--dsw-alias-switch-thumb)') ||
+  cfgKnobOnRule === null ||
+  !cfgKnobOnRule[1].includes('background:var(--dsw-alias-label-on-color)')
+) {
+  console.error('FAIL: the settings switch does not use theme-aware track and thumb colours')
+  process.exit(1)
+}
+if (/color:#fff(?![0-9a-f])/i.test(code) || /background:#fff(?![0-9a-f])/i.test(code)) {
+  console.error('FAIL: a settings control still paints a fixed white foreground or fill')
+  process.exit(1)
+}
 
 plugin.apply(ctx)
 
