@@ -304,7 +304,7 @@ const zh = {
   'global.archived.notice': '已归档会话无法打开，结果仅供查看。如需跳转，请先在 DSH 中取消归档。',
   'global.archived.included': '含 {count} 个已归档会话',
   'global.settingsLink': '设置',
-  'global.settingsHint': '点击版本号打开设置',
+  'global.settingsHint': '点击打开设置',
   'global.settingsHintClose': '关闭提示',
   'open': '打开',
   'expandAll': '全部展开',
@@ -1052,8 +1052,16 @@ check(
 const firstVisitHint = findClass(pageTree, 'dsh-cg-build-hint')
 check(
   'a first-visit hint explains the version button opens settings',
-  firstVisitHint !== null && flatten(firstVisitHint).join('').includes('点击版本号打开设置'),
+  firstVisitHint !== null && flatten(firstVisitHint).join('').includes('点击打开设置'),
   firstVisitHint === null ? 'no hint' : flatten(firstVisitHint).join('|'),
+)
+const buildHintRule = /\.dsh-cg-build-hint\{([^}]*)\}/.exec(code)
+check(
+  'the hint keeps one horizontal line instead of collapsing into a vertical stack',
+  buildHintRule !== null &&
+    buildHintRule[1].includes('width:max-content') &&
+    buildHintRule[1].includes('white-space:nowrap'),
+  buildHintRule === null ? 'no hint rule' : buildHintRule[1],
 )
 const firstVisitHintWrap = findClass(pageTree, 'dsh-cg-build-wrap')
 check(
