@@ -14,6 +14,8 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const file = path.join(here, '..', 'client.js')
 const code = fs.readFileSync(file, 'utf8')
+/* The version badge is asserted against the build marker, so a release bump needs no test edit. */
+const buildVersion = 'v' + ((code.match(/const BUILD = 'v(\d+\.\d+\.\d+)'/) || [])[1] || '')
 
 let moduleDef = null
 const storageData = new Map()
@@ -1029,7 +1031,7 @@ check(
   'the version badge beside the title is the Settings button before any search',
   idleVersionButton !== null &&
     idleVersionButton.type === 'button' &&
-    flatten(idleVersionButton).join('') === 'v1.4.1' &&
+    flatten(idleVersionButton).join('') === buildVersion &&
     idleVersionButton.props['aria-label'] === '设置' &&
     idleVersionButton.props.title === '设置',
   idleVersionButton === null ? 'no version button' : JSON.stringify(idleVersionButton.props),
@@ -1132,7 +1134,7 @@ check(
   'the version badge stays the Settings button while results are shown',
   versionSettingsButton !== null &&
     versionSettingsButton.type === 'button' &&
-    flatten(versionSettingsButton).join('') === 'v1.4.1' &&
+    flatten(versionSettingsButton).join('') === buildVersion &&
     versionSettingsButton.props['aria-label'] === '设置',
   versionSettingsButton === null ? 'no version button' : JSON.stringify(versionSettingsButton.props),
 )
