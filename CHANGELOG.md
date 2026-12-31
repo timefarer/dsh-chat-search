@@ -4,13 +4,13 @@
 
 - **全新插件 Logo**：换用「镜泡同构」标记——对话气泡的轮廓兼作放大镜镜片，气泡尾巴与手柄自然衔接。插件图标、左栏「全局搜索」入口和右侧开始页的「会话搜索」引导胶囊统一使用这一标志；入口与引导胶囊使用单色版，自动跟随浅色/深色主题。
 - **统一搜索图标**：会话标题栏的搜索按钮、会话搜索面板标题与两个搜索框统一使用同一个简洁放大镜图标，不再混用不同样式的搜索图标。
-- **修复搜索结果的落点蓝条与关键词错位**：点击表格类段落时，蓝条只覆盖该表格，不再盖到同一条消息里更靠前的段落；由引导文字加分点列表组成的段落，蓝条会同时覆盖引导文字和列表，准确定位到关键词所在行。跳转定位与关键词高亮保持不变。
+- **修复搜索结果的落点蓝条与关键词错位**：点击表格类段落时，蓝条只覆盖该表格，不再盖到同一条消息里更靠前的段落；由引导文字加分点列表组成的段落，蓝条会同时覆盖引导文字和列表，准确定位到关键词所在行。表格结果也会居中显示在该表格，不再停在更早的段落；普通段落的跳转与关键词高亮保持不变。
 
 **English**
 
 - **New plugin logo**: a “bubble lens” mark in which the speech-bubble outline doubles as the magnifying-glass lens, with the bubble tail joining the handle. The plugin icon, the “Global search” entry in the left rail, and the “Session search” guide capsule on the start page now share this mark; the entry and capsule use a monochrome version that follows the light or dark theme.
 - **Unified search icons**: the conversation-header search button, the session-search panel title, and both search boxes now use the same simple magnifying-glass icon.
-- **Fixed landing-rail misalignment**: when a result lands on a table paragraph, the blue rail now covers that table instead of extending up into an earlier paragraph of the same message. When a paragraph is a lead-in line followed directly by a bulleted list, the rail now covers both the lead-in and the list so it reaches the line containing the keyword. Jump targeting and keyword highlighting are unchanged.
+- **Fixed landing-rail misalignment**: when a result lands on a table paragraph, the blue rail now covers that table instead of extending up into an earlier paragraph of the same message. When a paragraph is a lead-in line followed directly by a bulleted list, the rail now covers both the lead-in and the list so it reaches the line containing the keyword. A table result is now also centred on that table instead of stopping at an earlier paragraph; ordinary jumps and keyword highlighting are unchanged.
 
 ## 1.4.2
 

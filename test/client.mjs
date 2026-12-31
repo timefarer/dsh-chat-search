@@ -692,8 +692,9 @@ if (/data-dsh-csearch-selected/.test(code)) {
   process.exit(1)
 }
 /* The blue rail follows the selected hit's rendered block, while the landing keeps its anchor
-   block for scrolling. Guard both halves so a future cleanup cannot bring back the wrong-row
-   rail or silently change where a jump centres. */
+   block for scrolling. If a flattened table anchor cannot be matched, the selected hit's rail
+   becomes the fallback for centring and late re-centring, so the jump cannot revert to the
+   message's first keyword. Guard both halves against future cleanups. */
 if (
   !/function blockElementOfRange\(range, row\)/.test(code) ||
   !/function railRangeFor\(row, anchorRange, hitRange\)/.test(code) ||
@@ -709,6 +710,15 @@ if (
   !/if \(selectedRow === row && rangeAlive\(selectedRange\)\) return selectedRange/.test(code)
 ) {
   console.error('FAIL: the jump landing range no longer stays anchored to paragraphBlockRange')
+  process.exit(1)
+}
+if (
+  !/function selectedRailRangeOf\(row\)/.test(code) ||
+  !/const fallback = paragraph === null \? selectedRailRangeOf\(row\) : null/.test(code) ||
+  !/const fallback = selectedRailRangeOf\(row\)/.test(code) ||
+  !/if \(fallback !== null\) return fallback/.test(code)
+) {
+  console.error('FAIL: a missing paragraph anchor no longer falls back to the selected hit rail')
   process.exit(1)
 }
 /* Blue maps a panel result to the paragraph it lands on. The global page is not that pair:

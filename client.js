@@ -2824,6 +2824,11 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       return false
     }
 
+    /** The selected hit's rail is the fallback target when the paragraph anchor cannot be matched. */
+    function selectedRailRangeOf(row) {
+      return selectedRow === row && rangeAlive(railRange) ? railRange : null
+    }
+
     /** Scroll and mark one row at its CURRENT position. */
     function scrollAndPaint(row, words, anchor, hitFocus) {
       const scroller = conversationScrollerOf(row)
@@ -2833,7 +2838,15 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       /* Centre on the paragraph itself, not on the first keyword: a target that is already on
          screen must still move to the middle, which is what "jump" means to a reader. */
       const paragraph = typeof anchor === 'string' ? paragraphBlockRange(row, anchor) : null
-      const focus = paragraph !== null ? paragraph.getBoundingClientRect() : null
+      /* A flattened table anchor can still miss its rendered table; the selected hit's rail is
+         then the only reliable landing target. Without this fallback the first keyword of the
+         whole message (an earlier paragraph) would become the scroll centre. */
+      const fallback = paragraph === null ? selectedRailRangeOf(row) : null
+      const focus = paragraph !== null
+        ? paragraph.getBoundingClientRect()
+        : fallback !== null
+          ? fallback.getBoundingClientRect()
+          : null
       if (scroller !== null) {
         const rect = focus !== null && focus.height > 0
           ? focus
@@ -2874,6 +2887,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
         const paragraph = paragraphBlockRange(row, anchor)
         if (paragraph !== null) return paragraph
       }
+      const fallback = selectedRailRangeOf(row)
+      if (fallback !== null) return fallback
       const key = row.getAttribute && row.getAttribute('data-chat-node-key')
       if (key && lastPaint.key === key) {
         if (Array.isArray(lastPaint.ranges)) {
