@@ -942,11 +942,12 @@ if (configEntry !== undefined) {
   )
   const starRule = /\.dsh-cfg-star\{([^}]*)\}/.exec(code)
   check(
-    'the Star link is a borderless, soft-background row below the settings',
+    'the Star link is a borderless, visibly tinted row below the settings',
     starRule !== null &&
       starRule[1].includes('width:100%') &&
       starRule[1].includes('margin-top:10px') &&
-      starRule[1].includes('background:var(--dsw-alias-bg-layer-2)') &&
+      starRule[1].includes('background:rgba(65,118,230,.06)') &&
+      starRule[1].includes('background:color-mix(in srgb,var(--dsw-alias-brand-primary-new-colorprimary-new-color) 6%,var(--dsw-alias-bg-layer-2))') &&
       starRule[1].includes('border:0') &&
       starRule[1].includes('padding:9px 12px') &&
       starRule[1].includes('font-size:12px') &&

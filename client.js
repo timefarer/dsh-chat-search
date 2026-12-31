@@ -657,7 +657,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       '.dsh-cfg-headtext{display:flex;flex-direction:column;gap:3px;min-width:0}',
       '.dsh-cfg-title{font-size:15px;font-weight:600;line-height:1.35}',
       '.dsh-cfg-desc{font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary)}',
-      '.dsh-cfg-star{display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-sizing:border-box;width:100%;margin-top:10px;padding:9px 12px;border:0;border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);text-decoration:none;font-size:12px;line-height:1.45;transition:color .12s}',
+      /* DSH 浅色主题的 bg-layer-2 与页面同为白底，单独用来看不见底色；混入主题蓝，深色主题会自动跟随。 */
+      '.dsh-cfg-star{display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-sizing:border-box;width:100%;margin-top:10px;padding:9px 12px;border:0;border-radius:10px;background:rgba(65,118,230,.06);background:color-mix(in srgb,var(--dsw-alias-brand-primary-new-colorprimary-new-color) 6%,var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-label-secondary);text-decoration:none;font-size:12px;line-height:1.45;transition:color .12s}',
       '.dsh-cfg-star:hover{color:var(--dsw-alias-label-primary)}',
       '.dsh-cfg-star:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4f6ef7));outline-offset:2px}',
       '.dsh-cfg-star-cta{margin-left:auto;flex:none;color:var(--dsw-alias-brand-primary-new-colorprimary-new-color);color:color-mix(in srgb,var(--dsw-alias-brand-primary-new-colorprimary-new-color) 72%,var(--dsw-alias-label-secondary));font-weight:600;white-space:nowrap;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}',
