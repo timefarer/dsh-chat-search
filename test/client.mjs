@@ -942,12 +942,35 @@ if (configEntry !== undefined) {
   )
   const starRule = /\.dsh-cfg-star\{([^}]*)\}/.exec(code)
   check(
-    'the Star link uses theme surface, border and text tokens',
+    'the Star link is a quiet borderless footer using secondary text',
     starRule !== null &&
-      starRule[1].includes('var(--dsw-alias-bg-layer-2)') &&
-      starRule[1].includes('var(--dsw-alias-border-l2)') &&
-      starRule[1].includes('var(--dsw-alias-label-primary)'),
+      starRule[1].includes('background:transparent') &&
+      starRule[1].includes('border:0') &&
+      starRule[1].includes('padding:0') &&
+      starRule[1].includes('align-self:flex-start') &&
+      !/(?:^|;)width:100%/.test(starRule[1]) &&
+      starRule[1].includes('var(--dsw-alias-label-secondary)') &&
+      starRule[1].includes('font-size:11px'),
     starRule === null ? 'no star rule' : starRule[1],
+  )
+  const starHoverRule = /\.dsh-cfg-star:hover\{([^}]*)\}/.exec(code)
+  check(
+    'the Star footer does not gain a box on hover',
+    starHoverRule !== null &&
+      starHoverRule[1].includes('var(--dsw-alias-label-primary)') &&
+      !starHoverRule[1].includes('background') &&
+      !starHoverRule[1].includes('border'),
+    starHoverRule === null ? 'no star hover rule' : starHoverRule[1],
+  )
+  const starCtaRule = /\.dsh-cfg-star-cta\{([^}]*)\}/.exec(code)
+  check(
+    'the Star call to action stays secondary until hover',
+    starCtaRule !== null &&
+      starCtaRule[1].includes('color:inherit') &&
+      starCtaRule[1].includes('font-weight:400') &&
+      !starCtaRule[1].includes('brand-primary') &&
+      !starCtaRule[1].includes('margin-left:auto'),
+    starCtaRule === null ? 'no star CTA rule' : starCtaRule[1],
   )
   const subagentSwitch = () =>
     findAllInClass(configTree, 'dsh-cfg-switch').find((node) => node.props['aria-label'] === '包含子代理会话')
