@@ -2037,10 +2037,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
     let highlightScroller = null
     /** Watches the scrollport and the composer seat so a resize repaints instead of drifting. */
     let highlightObserver = null
-    /** Where the last jump landed: the message row plus the paragraph range inside it. */
+    /** Where the last jump landed: the anchor paragraph range used by landing/scroll, not the rail. */
     let selectedRange = null
     let selectedAnchor = ''
     let selectedRow = null
+    /** The rendered block the rail follows, which may differ from the landing anchor block. */
+    let railRange = null
+    /** The picked occurrence inside the paragraph; another hit in the same paragraph may move the rail. */
+    let selectedHitKey = ''
     /** Left-edge rail that shows where the landed paragraph sits in the conversation. */
     let railElement = null
     /* Layout can move the scrollport without a scroll event: hiding the left sidebar, opening the
@@ -2057,7 +2061,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
     function paintRail(row, range) {
       if (typeof document === 'undefined' || !document.body) return
       selectedRow = row
-      selectedRange = range
+      railRange = range
       if (railElement === null) {
         try {
           railElement = document.createElement('div')
@@ -2103,14 +2107,14 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       }
     }
 
-    /** The rectangle the rail should follow: the paragraph when known, its message otherwise. */
+    /** The rectangle the rail should follow: the selected hit's block when known, its message otherwise. */
     function railRect() {
-      if (selectedRange !== null) {
+      if (railRange !== null) {
         try {
-          const rect = selectedRange.getBoundingClientRect()
+          const rect = railRange.getBoundingClientRect()
           if (rect !== null && rect.height >= 1) return rect
         } catch (error) {
-          /* A re-render replaced the text nodes; fall back to the message row. */
+          /* A re-render replaced the nodes; fall back to the message row. */
         }
       }
       if (selectedRow === null) return null
@@ -2153,6 +2157,7 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
 
     function clearRail() {
       selectedRange = null
+      railRange = null
       if (railElement !== null) {
         try {
           railElement.remove()
@@ -2536,6 +2541,97 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       return base
     }
 
+    /**
+     * The rendered block that owns a selected hit range.
+     *
+     * Same block vocabulary as paragraphBlockRange, but it starts from the hit the reader chose.
+     * This stays separate on purpose: the jump still resolves its anchor block exactly as before,
+     * while the blue rail can follow the selected occurrence instead of a lead-in line.
+     */
+    function blockElementOfRange(range, row) {
+      if (range === null || range === undefined) return null
+      try {
+        let element = range.startContainer
+        if (element !== null && element !== undefined && element.nodeType === 3) element = element.parentElement
+        let chosen = null
+        let list = null
+        while (element !== null && element !== undefined && element !== row) {
+          const tag = String(element.tagName || '').toUpperCase()
+          if (tag === 'TABLE') {
+            chosen = element
+            break
+          }
+          if (tag === 'UL' || tag === 'OL') list = element
+          if (
+            chosen === null &&
+            (tag === 'P' ||
+              tag === 'LI' ||
+              /^H[1-6]$/.test(tag) ||
+              tag === 'PRE' ||
+              tag === 'BLOCKQUOTE' ||
+              tag === 'TD' ||
+              tag === 'TH' ||
+              tag === 'DT' ||
+              tag === 'DD')
+          ) {
+            chosen = element
+          }
+          element = element.parentElement
+        }
+        if (list !== null) chosen = list
+        if (chosen !== null && chosen !== row && typeof row.contains === 'function' && row.contains(chosen)) {
+          return chosen
+        }
+      } catch (error) {
+        /* A renderer without familiar blocks falls back to the hit's own range. */
+      }
+      return null
+    }
+
+    function rangeOfElement(element) {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return range
+    }
+
+    /**
+     * The blue rail follows the block that contains the selected keyword. A raw paragraph may
+     * start with a lead-in line and continue as the directly following list (no blank line), as in
+     * "**建议**\n- ..."; in that case cover both so the rail reaches the keyword's line as well.
+     */
+    function railRangeFor(row, anchorRange, hitRange) {
+      const anchorBlock = blockElementOfRange(anchorRange, row)
+      const hitBlock = blockElementOfRange(hitRange, row)
+      if (anchorBlock !== null && hitBlock !== null && anchorBlock !== hitBlock) {
+        const anchorTag = String(anchorBlock.tagName || '').toUpperCase()
+        const hitTag = String(hitBlock.tagName || '').toUpperCase()
+        if (
+          (anchorTag === 'P' || /^H[1-6]$/.test(anchorTag)) &&
+          (hitTag === 'UL' || hitTag === 'OL') &&
+          anchorBlock.nextElementSibling === hitBlock
+        ) {
+          try {
+            const range = document.createRange()
+            range.setStartBefore(anchorBlock)
+            range.setEndAfter(hitBlock)
+            return range
+          } catch (error) {
+            /* Fall through to the hit's own block. */
+          }
+        }
+      }
+      if (hitBlock !== null) {
+        try {
+          return rangeOfElement(hitBlock)
+        } catch (error) {
+          /* Fall through to a range we already know. */
+        }
+      }
+      if (anchorRange !== null) return anchorRange
+      if (hitRange !== null && hitRange !== undefined) return hitRange
+      return null
+    }
+
     /** Debug dump of one message's element tree, so a failed anchor match can be diagnosed. */
     /** Drop the arrival marker and the rail; the next jump paints both again. */
     function clearSelection() {
@@ -2543,6 +2639,18 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
       clearRail()
       selectedAnchor = ''
       selectedRow = null
+      selectedHitKey = ''
+    }
+
+    /** Stable identity of the picked occurrence, so another hit in the same paragraph moves the rail. */
+    function hitFocusKey(focus) {
+      if (focus === null || focus === undefined) return ''
+      return [
+        typeof focus.index === 'number' ? focus.index : '',
+        focus.hitText || '',
+        focus.context || '',
+        typeof focus.beforeLength === 'number' ? focus.beforeLength : '',
+      ].join('\u0000')
     }
 
     /**
@@ -2552,21 +2660,30 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
      * raw anchor could be found in the rendered DOM (emoji, tables and code blocks broke it), so the
      * rail — drawn from the paragraph's own range — is what readers actually get, every time.
      */
-    function paintSelection(row, anchor) {
+    function paintSelection(row, anchor, words, focus, selectedOverride) {
       const wanted = typeof anchor === 'string' ? anchor : ''
       if (wanted === '') {
         clearSelection()
         return false
       }
-      const same = selectedRow === row && selectedAnchor === wanted
+      const focusKey = hitFocusKey(focus)
+      const same = selectedRow === row && selectedAnchor === wanted && selectedHitKey === focusKey
       /* Keep the paragraph we already matched while a re-render settles. Re-running the text
          search on every replay could pick a different paragraph when anchors share a prefix,
          which is what made the blue rail and the highlighted paragraph jump around. */
-      const range = same && rangeAlive(selectedRange) ? selectedRange : paragraphBlockRange(row, wanted)
+      const anchorRange = same && rangeAlive(selectedRange) ? selectedRange : paragraphBlockRange(row, wanted)
+      const selected = selectedOverride !== undefined
+        ? selectedOverride
+        : focus !== null && focus !== undefined
+          ? hitFocusRange(row, focus, wanted, words)
+          : null
+      const rail = railRangeFor(row, anchorRange, selected)
       selectedAnchor = wanted
       selectedRow = row
-      paintRail(row, range)
-      return range !== null
+      selectedHitKey = focusKey
+      selectedRange = anchorRange
+      paintRail(row, rail)
+      return rail !== null
     }
 
     /** Remove every arrival marker (keywords + paragraph selection). It stays until the search changes. */
@@ -2617,8 +2734,8 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
     }
 
     /**
-     * Mark one row: the landed paragraph keeps its left blue rail (paintSelection), then the
-     * matched words are highlighted in amber.
+     * Mark one row: the selected hit's rendered block keeps its left blue rail (paintSelection),
+     * then the matched words are highlighted in amber.
      *
      * Registration order is the paint order of Custom Highlights, so the amber words stay
      * readable instead of being tinted by an earlier layer.
@@ -2635,9 +2752,9 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
     }
 
     function paintHighlight(row, words, scroller, anchor, focus) {
-      paintSelection(row, anchor)
       const ranges = wordRanges(row, words)
       const selected = focus !== null && focus !== undefined ? hitFocusRange(row, focus, anchor, words) : null
+      paintSelection(row, anchor, words, focus, selected)
       const others = selected === null ? ranges : ranges.filter((range) => !sameRange(range, selected))
       let native = nativeHighlightsAvailable()
       if (native) {
@@ -2900,7 +3017,9 @@ const GLOBAL_SEARCH_TIMEOUT_MS = 90_000
           }
           /* Only rebuild the rail when its range actually died. Repainting a healthy selection
              on every pass made the rail flicker and could move it to another paragraph. */
-          if (selectedRow !== row || !rangeAlive(selectedRange)) paintSelection(row, anchor)
+          if (selectedRow !== row || !rangeAlive(selectedRange) || !rangeAlive(railRange)) {
+            paintSelection(row, anchor, words, focus)
+          }
           /* Opening the panel reflows the middle column, so the target drifts after the smooth
              scroll ends. Let the first 120 ms pass finish the animation; only correct afterwards. */
           if (delay >= 400) correctCenter(row, anchor)

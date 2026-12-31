@@ -691,6 +691,26 @@ if (/data-dsh-csearch-selected/.test(code)) {
   console.error('FAIL: the removed paragraph-tint path is still in the source')
   process.exit(1)
 }
+/* The blue rail follows the selected hit's rendered block, while the landing keeps its anchor
+   block for scrolling. Guard both halves so a future cleanup cannot bring back the wrong-row
+   rail or silently change where a jump centres. */
+if (
+  !/function blockElementOfRange\(range, row\)/.test(code) ||
+  !/function railRangeFor\(row, anchorRange, hitRange\)/.test(code) ||
+  !/anchorBlock\.nextElementSibling === hitBlock/.test(code) ||
+  !/if \(railRange !== null\)/.test(code) ||
+  !/paintSelection\(row, anchor, words, focus, selected\)/.test(code)
+) {
+  console.error('FAIL: the blue rail no longer follows the selected hit block / adjacent list paragraph')
+  process.exit(1)
+}
+if (
+  !/selectedRange = anchorRange/.test(code) ||
+  !/if \(selectedRow === row && rangeAlive\(selectedRange\)\) return selectedRange/.test(code)
+) {
+  console.error('FAIL: the jump landing range no longer stays anchored to paragraphBlockRange')
+  process.exit(1)
+}
 /* Blue maps a panel result to the paragraph it lands on. The global page is not that pair:
    neither its opened row nor its snippet occurrence may reuse the picked blue. */
 if (code.includes('.dsh-cg-para--picked')) {
