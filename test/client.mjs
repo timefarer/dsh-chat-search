@@ -942,15 +942,16 @@ if (configEntry !== undefined) {
   )
   const starRule = /\.dsh-cfg-star\{([^}]*)\}/.exec(code)
   check(
-    'the Star link is a quiet borderless footer using secondary text',
+    'the Star link is a borderless, soft-background row below the settings',
     starRule !== null &&
-      starRule[1].includes('background:transparent') &&
+      starRule[1].includes('width:100%') &&
+      starRule[1].includes('margin-top:10px') &&
+      starRule[1].includes('background:var(--dsw-alias-bg-layer-2)') &&
       starRule[1].includes('border:0') &&
-      starRule[1].includes('padding:0') &&
-      starRule[1].includes('align-self:flex-start') &&
-      !/(?:^|;)width:100%/.test(starRule[1]) &&
+      starRule[1].includes('padding:9px 12px') &&
+      starRule[1].includes('font-size:12px') &&
       starRule[1].includes('var(--dsw-alias-label-secondary)') &&
-      starRule[1].includes('font-size:11px'),
+      !/(?:^|;)border:\.5px/.test(starRule[1]),
     starRule === null ? 'no star rule' : starRule[1],
   )
   const starHoverRule = /\.dsh-cfg-star:hover\{([^}]*)\}/.exec(code)
@@ -964,12 +965,12 @@ if (configEntry !== undefined) {
   )
   const starCtaRule = /\.dsh-cfg-star-cta\{([^}]*)\}/.exec(code)
   check(
-    'the Star call to action stays secondary until hover',
+    'the Star call to action stays blue but muted until hover',
     starCtaRule !== null &&
-      starCtaRule[1].includes('color:inherit') &&
-      starCtaRule[1].includes('font-weight:400') &&
-      !starCtaRule[1].includes('brand-primary') &&
-      !starCtaRule[1].includes('margin-left:auto'),
+      starCtaRule[1].includes('margin-left:auto') &&
+      starCtaRule[1].includes('color-mix(in srgb,var(--dsw-alias-brand-primary-new-colorprimary-new-color) 72%,var(--dsw-alias-label-secondary))') &&
+      starCtaRule[1].includes('font-weight:600') &&
+      starCtaRule[1].includes('text-decoration:underline'),
     starCtaRule === null ? 'no star CTA rule' : starCtaRule[1],
   )
   const subagentSwitch = () =>
