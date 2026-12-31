@@ -845,6 +845,50 @@ check(
   Array.isArray(guide) && guide.length === 1 && typeof guide[0].icon === 'function',
   Array.isArray(guide) && guide.length === 1 ? typeof guide[0].icon : 'no guide',
 )
+/* 1.4.3 brand rollout: an accepted "镜泡同构" SVG for the plugin icon, one monochrome brand
+   mark on the left rail + guide capsule, and a single pure magnifier for every action glyph. */
+const iconFile = fs.readFileSync(path.join(here, '..', 'icon.svg'), 'utf8')
+check(
+  'plugin icon is the accepted A brand SVG without raster or watermark',
+  iconFile.includes('viewBox="0 0 24 24"') &&
+    iconFile.includes('fill="#2F6FED"') &&
+    iconFile.includes('fill="#84B4FC"') &&
+    !iconFile.includes('<image') &&
+    !iconFile.includes('豆包') &&
+    !iconFile.includes('AI生成'),
+)
+const guideIconEl = Array.isArray(guide) && guide.length === 1 ? guide[0].icon({ size: 16 }) : null
+check(
+  'guide capsule renders the monochrome brand mark',
+  guideIconEl !== null && typeof guideIconEl.type === 'function' && guideIconEl.type.name === 'IconBrandMark',
+  guideIconEl === null ? 'no guide icon' : String(guideIconEl.type && guideIconEl.type.name),
+)
+const guideBrandSvg = guideIconEl === null ? null : guideIconEl.type(guideIconEl.props)
+check(
+  'brand mark is a 24-grid currentColor SVG with the bubble lens and inner line',
+  guideBrandSvg !== null &&
+    guideBrandSvg.type === 'svg' &&
+    guideBrandSvg.props.viewBox === '0 0 24 24' &&
+    JSON.stringify(guideBrandSvg.props).includes('currentColor') &&
+    code.includes('function IconBrandMark') &&
+    code.includes('const BRAND_MARK_PATH'),
+)
+const leftRailEntry = byName('sidebar.panellist').find((entry) => entry.options.id === 'global-search')
+const leftRailIconEl = leftRailEntry === undefined ? null : leftRailEntry.Component({ size: 18 })
+check(
+  'left rail entry uses the same brand mark',
+  leftRailIconEl !== null && typeof leftRailIconEl.type === 'function' && leftRailIconEl.type.name === 'IconBrandMark',
+  leftRailIconEl === null ? 'no left rail icon' : String(leftRailIconEl.type && leftRailIconEl.type.name),
+)
+const searchGlyphUses = (code.match(/h\(IconSearch\b/g) || []).length
+const magnifierPathUses = (code.match(/M10\.4 10\.4 14 14/g) || []).length
+check(
+  'header button, panel title and both search fields share one pure magnifier',
+  searchGlyphUses === 4 &&
+    magnifierPathUses === 1 &&
+    !code.includes('M12.4 12.4 17 17'),
+  `h(IconSearch) x${searchGlyphUses}, magnifier path x${magnifierPathUses}`,
+)
 check('body registered under the type id', byName('sidebar.right.pane.tab').length === 1)
 
 // #region plugin settings card -------------------------------------------------

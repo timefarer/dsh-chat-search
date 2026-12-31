@@ -1,5 +1,15 @@
 # 更新记录
 
+## 1.4.3
+
+- **全新插件 Logo**：换用「镜泡同构」标记——对话气泡的轮廓兼作放大镜镜片，气泡尾巴与手柄自然衔接。插件图标、左栏「全局搜索」入口和右侧开始页的「会话搜索」引导胶囊统一使用这一标志；入口与引导胶囊使用单色版，自动跟随浅色/深色主题。
+- **统一搜索图标**：会话标题栏的搜索按钮、会话搜索面板标题与两个搜索框统一使用同一个简洁放大镜图标，不再混用不同样式的搜索图标。
+
+**English**
+
+- **New plugin logo**: a “bubble lens” mark in which the speech-bubble outline doubles as the magnifying-glass lens, with the bubble tail joining the handle. The plugin icon, the “Global search” entry in the left rail, and the “Session search” guide capsule on the start page now share this mark; the entry and capsule use a monochrome version that follows the light or dark theme.
+- **Unified search icons**: the conversation-header search button, the session-search panel title, and both search boxes now use the same simple magnifying-glass icon.
+
 ## 1.4.2
 
 - **优化“已归档会话”的搜索体验**：新增「包含已归档会话」设置（默认开启），开启设置后已归档会话仍可被全局搜索命中，但结果会标注「已归档」并说明无法打开，关闭该设置后，已归档会话不进入全局索引与结果；搜索结果说明会显示当前结果所含的已归档会话数或已排除的已归档会话数。
