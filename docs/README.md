@@ -16,7 +16,7 @@
 
 ## 当前状态
 
-- 版本：`1.4.3`（本地开发版本；npm 最新已发布版本为 `1.4.2`）
+- 版本：`1.4.3`
 - 包名：`dsh-chat-search`；宿主行 id 仍是 `conversation-search`
 - 测试：`test/host.mjs`、`test/client.mjs`（`npm test`）
 - 安装：应用内「插件 → 添加插件」搜 `dsh-chat-search`；或 `dsh plugin add dsh-chat-search`
