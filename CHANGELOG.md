@@ -214,7 +214,7 @@ This release includes the settings-control focus fix and **all of the 1.4.0 feat
 - **全局搜索换键**：默认从 `Ctrl/Cmd+Shift+F` 改为 **`Ctrl/Cmd+Alt+Q`**——`Ctrl+Shift+F` 是输入法简繁切换，`Ctrl+Alt+F` 与另一个插件的分叉会话冲突；`Ctrl/Cmd+F` 与会话内面板不变。
 - **快捷键冲突提示**：启动时用 `shortcuts.describeBinding()` 检查默认键是否已被其它命令占用，冲突时在面板顶部提示「快捷键 … 已被其它命令占用（…），可能不会触发」，不再表现为"按了没反应"。
 - **不再接管 Esc**：右侧边栏所有页签统一由宿主的 `Ctrl+W` 关闭（提示文案也由宿主生成），插件不再拦截 Esc，交还给宿主。
-- **DSH 0.2.2-rc.3 兼容性复核**：逐个核对插件依赖的宿主服务、槽位、DOM 锚点与快捷键白名单，全部仍在且签名未变（明细见 `.notes/DEVELOPMENT-LOG.md`）；`engines.dsh` 维持 `>=0.2.0-rc.1`（预检对预发布版本生效，无需抬高门槛）。
+- **DSH 0.2.2-rc.3 兼容性复核**：逐个核对插件依赖的宿主服务、槽位、DOM 锚点与快捷键白名单，全部仍在且签名未变；`engines.dsh` 维持 `>=0.2.0-rc.1`（预检对预发布版本生效，无需抬高门槛）。
 
 ## 1.2.4
 

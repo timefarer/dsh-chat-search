@@ -2129,7 +2129,7 @@ if (compInput === null) {
   )
 }
 
-/* B050 TEMP UX: a visible search that is still waiting explains itself after the normal fast path.
+/* Long-wait UX: a visible search that is still waiting explains itself after the normal fast path.
    A previous result must remain clearly labelled as old, and the notice must clear when the real
    response arrives. This tests presentation only; the DSH Host stall itself is not simulated. */
 let slowTree = renderComponent('page-slow', page.Component, pageProps)
